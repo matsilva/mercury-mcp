@@ -9,6 +9,8 @@ It works end to end against a pretend Mercury. But today's technical constraints
 5. **Suggestions live in memory, in one process.** A restart forgets them. That fails safe, but it can't run as several copies.
 6. **The card is plain text.** Your agent relays it, so a confused agent could describe it wrong in chat. The approval box shows the real card, but only if your agent supports it.
 
+We're checking these one by one against real Mercury with [the go-live checklist](GO-LIVE.md).
+
 Most of these go away if this lives inside Mercury: [For the Mercury team](UPGRADE.md) shows how.
 
 ---
