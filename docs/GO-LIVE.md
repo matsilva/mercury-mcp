@@ -13,13 +13,13 @@
 
 ## Report format
 
-````
+```
 STAGE <n>: PASS | FAIL | BLOCKED
 Did:      <commands you ran or tools you called, no keys>
 Saw:      <what happened, masked>
 Errors:   <exact error text, masked>
 Answers:  <answers to the stage's questions>
-````
+```
 
 Give the report to your user. They bring it to the maintainer, a fix lands, and you redo the stage after `git pull`.
 
