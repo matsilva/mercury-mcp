@@ -1,8 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
- * An Approval is a capability minted only by a human-facing channel (MCP elicitation or the
- * loopback approval page), never by a tool the model can call. It is:
+ * An Approval is a capability minted only by a human-facing channel (MCP elicitation, the
+ * loopback approval page, or chat approval with an authenticator code), never by a tool the model can call. It is:
  *  - bound:      MAC over (proposalId, digest, nonce, expiresAt) with a per-process key
  *  - short-lived: expires minutes after it is granted
  *  - single-use: its nonce is burned atomically when execution starts
@@ -12,7 +12,7 @@ export interface Approval {
   digest: string;
   nonce: string;
   expiresAt: string;
-  channel: "elicitation" | "loopback" | "policy";
+  channel: "elicitation" | "loopback" | "chat" | "policy";
   mac: string;
 }
 

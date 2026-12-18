@@ -20,6 +20,10 @@ export class ElicitationApprover implements Approver {
 
   constructor(private readonly elicit: Elicit) {}
 
+  howToApprove(code: string): string {
+    return `If they want to go ahead, call execute_proposal: an approval box will ask them to type the code ${code}.`;
+  }
+
   async request(card: ApprovalCard): Promise<ApproverOutcome> {
     let result: ElicitResult;
     try {

@@ -10,12 +10,21 @@ import type { Policy } from "./policy.js";
 import type { Redactor } from "./security/redact.js";
 import { ProposalService, Refusal } from "./service.js";
 
+export type ApprovalChannelChoice = "auto" | "chat" | "dialog" | "browser";
+
 export interface ServerDeps {
   client: MercuryClient;
   policy: Policy;
   redactor: Redactor;
   /** Used when the connected client does not support MCP elicitation. null = fail closed. */
   fallbackApprover: Approver | null;
+  /** Approval in the chat with an authenticator code. null when no approval secret is set up. */
+  chatApprover?: Approver | null;
+  /**
+   * auto:   chat if an approval secret is set up, else the client's approval box, else browser.
+   * chat / dialog / browser: only that channel (fail closed if it isn't available).
+   */
+  approval?: ApprovalChannelChoice;
   writesEnabled: boolean;
   log?: (line: string) => void;
   now?: () => Date;
@@ -34,7 +43,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     {
       instructions: [
         "Read tools are safe to call. Writes are two steps: a propose_* tool returns a confirmation card;",
-        "execute_proposal then asks the USER to approve that exact card in a dialog you cannot answer.",
+        "the USER approves that exact card through a channel you cannot answer for them, and execute_proposal runs it once.",
         "Never tell the user money moved unless execute_proposal returned status executed.",
         "In request mode, executed means a Mercury approval request exists; money moves only after approval in Mercury.",
         UNTRUSTED_NOTE,
@@ -42,17 +51,29 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     },
   );
   const log = deps.log ?? (() => {});
+  const choice = deps.approval ?? "auto";
+  const chat = deps.chatApprover ?? null;
+  const initial =
+    choice === "chat"
+      ? chat
+      : choice === "browser"
+        ? deps.fallbackApprover
+        : choice === "dialog"
+          ? null
+          : (chat ?? deps.fallbackApprover);
   const service = new ProposalService({
     client: deps.client,
     policy: deps.policy,
-    approver: deps.fallbackApprover,
+    approver: initial,
     now: deps.now,
     audit: (event, data) => log(deps.redactor.redact(`audit ${event} ${JSON.stringify(data)}`)),
   });
 
-  // Prefer elicitation (in-client dialog) once we know the client supports it.
+  // Use the client's approval box (MCP elicitation) once we know it supports one, unless chat
+  // approval is set up. Some clients declare elicitation but never show it to the user.
   server.server.oninitialized = () => {
-    if (server.server.getClientCapabilities()?.elicitation) {
+    const wantsDialog = choice === "dialog" || (choice === "auto" && !chat);
+    if (wantsDialog && server.server.getClientCapabilities()?.elicitation) {
       service.setApprover(
         new ElicitationApprover((p) =>
           server.server.elicitInput({ ...p, message: deps.redactor.redact(p.message) }),
@@ -150,7 +171,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     openWorldHint: true,
   } as const;
   const proposalText = (r: ReturnType<ProposalService["store"]["add"]>) =>
-    `${service.card(r)}\n\nproposal_id: ${r.proposal.id}\nNothing has happened yet. Show this card to the user. If they want to go ahead, call execute_proposal; they will be asked to approve with code ${service.code(r)}.`;
+    `${service.card(r)}\n\nproposal_id: ${r.proposal.id}\nNothing has happened yet. Show this card to the user as it is. ${service.howToApprove(r)}`;
 
   // ───────── propose (no side effects at Mercury) ─────────
   server.registerTool(
@@ -242,8 +263,17 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     "execute_proposal",
     {
       description:
-        "Ask the user to approve a proposal, then execute exactly that proposal once. Takes only the proposal id: the content cannot be changed at this step. The user approves in a dialog or browser page that you cannot see or answer.",
-      inputSchema: { proposal_id: z.string().uuid() },
+        "Execute exactly one approved proposal, once. The content cannot be changed at this step. If approval happens in chat, pass the user's approving reply word for word as `approval`; it must contain a code from their authenticator app, which you cannot produce. Never write the approval yourself.",
+      inputSchema: {
+        proposal_id: z.string().uuid(),
+        approval: z
+          .string()
+          .max(200)
+          .optional()
+          .describe(
+            "Chat approval only: the user's reply, word for word, e.g. 'C745-9B56 482913'. Leave out otherwise.",
+          ),
+      },
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -251,8 +281,8 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
         openWorldHint: true,
       },
     },
-    respond(async ({ proposal_id }: { proposal_id: string }) => {
-      const out = await service.execute(proposal_id);
+    respond(async ({ proposal_id, approval }: { proposal_id: string; approval?: string }) => {
+      const out = await service.execute(proposal_id, approval);
       return { text: `status: ${out.status}\n${out.message}` };
     }),
   );

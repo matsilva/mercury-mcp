@@ -234,7 +234,13 @@ export class ProposalService {
 
   // ───────────────────────── execute ─────────────────────────
 
-  async execute(proposalId: string): Promise<ExecuteOutcome> {
+  /** How the user approves this card on the current channel. */
+  howToApprove(r: ProposalRecord): string {
+    return this.#d.approver?.howToApprove(this.code(r)) ?? "";
+  }
+
+  /** `reply` is the user's chat reply, relayed word for word (chat approval only). */
+  async execute(proposalId: string, reply?: string): Promise<ExecuteOutcome> {
     const { store, authority, policy } = this.#d;
     const r = store.get(proposalId);
     if (!r) throw new Refusal("No such proposal.");
@@ -256,16 +262,19 @@ export class ProposalService {
       const approver = this.#d.approver;
       if (!approver) {
         throw new Refusal(
-          "This client cannot show an approval prompt (no MCP elicitation) and the loopback approver is disabled.",
+          "No way to ask the user for approval is set up. See docs/SETUP.md, Approving in chat.",
         );
       }
-      const outcome = await approver.request({
-        proposalId: r.proposal.id,
-        digest: r.digest,
-        code: this.code(r),
-        text: this.card(r),
-        expiresAt: r.proposal.expiresAt,
-      });
+      const outcome = await approver.request(
+        {
+          proposalId: r.proposal.id,
+          digest: r.digest,
+          code: this.code(r),
+          text: this.card(r),
+          expiresAt: r.proposal.expiresAt,
+        },
+        reply,
+      );
       if (outcome.kind === "pending")
         return { status: "awaiting_approval", message: outcome.message, record: r };
       if (outcome.kind === "declined") {

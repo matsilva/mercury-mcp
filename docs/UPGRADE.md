@@ -19,20 +19,20 @@ This repo is split so that almost all of it carries over unchanged:
 
 ## Step 1: swap the client
 
-`MercuryClient` has seven methods. Each one maps to an API call the core MCP already makes. The table lists the API paths from Mercury's public reference, and the OAuth scopes as named in the MCP docs.
+`MercuryClient` has seven methods. Each one maps to an API call the core MCP already makes. The API paths are the requests the real CLI sent to a local mock of the Mercury API (see `test/real-cli.contract.test.ts`). The OAuth scopes are as named in the MCP docs.
 
-| `MercuryClient`                  | CLI today                           | Public API                                              | MCP scope              |
-| -------------------------------- | ----------------------------------- | ------------------------------------------------------- | ---------------------- |
-| `listAccounts`                   | `accounts list`                     | `GET /accounts`                                         | `read`                 |
-| `listRecipients`                 | `recipients list`                   | `GET /recipients`                                       | `read`                 |
-| `listTransactions`               | `payments retrieve-transactions`    | `GET /account/{id}/transactions`                        | `read`                 |
-| `listCategories`                 | `categories list`                   | (listCategories)                                        | `read`                 |
-| `moveMoney(internal, "request")` | `request-transfer request-transfer` | (requestTransferMoney)                                  | `transfers:request`    |
-| `moveMoney(payment, "request")`  | `payments request`                  | `POST /account/{id}/request-send-money`                 | `transactions:request` |
-| `moveMoney(internal, "direct")`  | `payments transfer`                 | `POST /transfer`                                        | — (token, allowlisted) |
-| `moveMoney(payment, "direct")`   | `payments create`                   | `POST /account/{id}/transactions`                       | — (token, allowlisted) |
-| `updateTransaction`              | `transactions update`               | (updateTransaction)                                     | `transactions:update`  |
-| `attachReceipt`                  | `transactions:attachments attach`   | (createAttachmentUploadUrl + attachUploadToTransaction) | `transactions:update`  |
+| `MercuryClient`                  | CLI today                           | Public API                                       | MCP scope              |
+| -------------------------------- | ----------------------------------- | ------------------------------------------------ | ---------------------- |
+| `listAccounts`                   | `accounts list`                     | `GET /accounts`                                  | `read`                 |
+| `listRecipients`                 | `recipients list`                   | `GET /recipients`                                | `read`                 |
+| `listTransactions`               | `transactions list`                 | `GET /transactions?accountId=…`                  | `read`                 |
+| `listCategories`                 | `categories list`                   | `GET /categories`                                | `read`                 |
+| `moveMoney(internal, "request")` | `request-transfer request-transfer` | `POST /request-transfer`                         | `transfers:request`    |
+| `moveMoney(payment, "request")`  | `payments request`                  | `POST /account/{id}/request-send-money`          | `transactions:request` |
+| `moveMoney(internal, "direct")`  | `payments transfer`                 | `POST /transfer`                                 | — (token, allowlisted) |
+| `moveMoney(payment, "direct")`   | `payments create`                   | `POST /account/{id}/transactions`                | — (token, allowlisted) |
+| `updateTransaction`              | `transactions update`               | `PATCH /transaction/{id}`                        | `transactions:update`  |
+| `attachReceipt`                  | `transactions attachments attach`   | `POST /transaction/{id}/attachments` (multipart) | `transactions:update`  |
 
 A sketch of the adapter. The `api` object stands for whatever internal client the core MCP has:
 

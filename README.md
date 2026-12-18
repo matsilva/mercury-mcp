@@ -12,7 +12,7 @@
 - 🥨 **[Try it with your agent](docs/TRY-IT.md)**: two minutes, pretend Mercury, no real money
 - 🍪 **[How it works](docs/HOW-IT-WORKS.md)**: follow one transfer from suggestion to Mercury
 - 🧁 **[Why the bot can never approve](docs/SECURITY.md)**: and where your API keys hide
-- 🍩 **[80 tests that try to break it](docs/TESTS.md)**: stolen tokens, replayed approvals, sneaky memos
+- 🍩 **[91 tests that try to break it](docs/TESTS.md)**: stolen tokens, replayed approvals, sneaky memos
 - 🥐 **[For the Mercury team](docs/UPGRADE.md)**: how this plugs into your MCP
 - 🌮 **[Use it with real Mercury](docs/SETUP.md)**: API keys, dry runs, and settings
 - 🍫 **[Why this is a proof of concept](docs/LIMITS.md)**: what stops it from running for real today

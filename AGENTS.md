@@ -34,8 +34,8 @@ Then play it straight:
 
 - Show the card from `propose_transfer` as it is. Don't reword the amounts.
 - Call `execute_proposal` only after your user says yes.
-- The approval box goes to your user. They type the code. You can't answer it, so don't try.
-- If no box appears and a browser page opens instead, it opens on the machine running the server. Tell your user where.
+- Your user approves, never you. The card says how: an approval box, or a reply in chat with the card's code and a 6-digit code from their authenticator app. For a chat reply, pass it to `execute_proposal` as `approval`, word for word.
+- If your chat can't show approval boxes, your user can set up chat approval with `pnpm approval:setup`, in their own terminal. Never run it yourself: it shows a secret.
 - Never say money moved unless `execute_proposal` says so.
 
 Good follow-ups to suggest:

@@ -19,7 +19,9 @@ import {
 } from "./MercuryClient.js";
 
 /**
- * Drives the official Mercury CLI (github.com/MercuryTechnologies/mercury-cli).
+ * Drives the official Mercury CLI (github.com/MercuryTechnologies/mercury-cli), version
+ * MIN_CLI_VERSION or later. Every command below was run through real CLI builds (0.11.8 and
+ * 0.17.0) against a local mock of the Mercury API: see test/real-cli.contract.test.ts.
  *
  * Security properties (each covered by test/cli-client.test.ts):
  *  - Spawned with execFile: no shell, no string interpolation, args are an array.
@@ -37,14 +39,16 @@ export interface CliOptions {
   redactor: Redactor;
   /** Path or name of the CLI binary. Default "mercury". */
   binary?: string;
+  /** Tests only: point the CLI at a local mock of the Mercury API (`--base-url`). */
+  baseUrl?: string;
   /** Mercury environment; "sandbox" is passed through as `--environment sandbox`. */
   environment?: "production" | "sandbox";
   /** When true, write commands are recorded and returned, never executed. */
   dryRun?: boolean;
   /**
-   * The CLI asks "Proceed? [Y/n]" before money movement and refuses in non-interactive mode.
-   * Approval already happened in this server, so we pass this flag. Configurable because it is
-   * the one CLI detail this project could not verify against a live binary.
+   * The CLI asks "Proceed? [Y/n]" before money movement, and without a terminal it refuses
+   * ("Use --yes to skip confirmation prompts"). Approval already happened in this server, so
+   * we pass `--yes`.
    */
   confirmFlag?: string | null;
   timeoutMs?: number;
@@ -54,8 +58,8 @@ export interface CliOptions {
 
 export class CliMercuryClient implements MercuryClient {
   readonly name = "mercury-cli";
-  readonly #o: Required<Omit<CliOptions, "readToken" | "writeToken" | "onCommand">> &
-    Pick<CliOptions, "readToken" | "writeToken" | "onCommand">;
+  readonly #o: Required<Omit<CliOptions, "readToken" | "writeToken" | "onCommand" | "baseUrl">> &
+    Pick<CliOptions, "readToken" | "writeToken" | "onCommand" | "baseUrl">;
   readonly dryRunLog: string[][] = [];
 
   constructor(options: CliOptions) {
@@ -85,11 +89,13 @@ export class CliMercuryClient implements MercuryClient {
 
   async listTransactions(accountId: string, opts: { limit?: number } = {}): Promise<Transaction[]> {
     const rows = await this.#read([
-      "payments",
-      "retrieve-transactions",
+      "transactions",
+      "list",
       "--account-id",
       accountId,
-      "--limit",
+      "--order",
+      "desc",
+      "--max-items",
       String(opts.limit ?? 25),
     ]);
     return rows.map((r) => toTransaction(r, accountId));
@@ -129,7 +135,8 @@ export class CliMercuryClient implements MercuryClient {
 
   async attachReceipt(a: ReceiptAttachment): Promise<void> {
     await this.#write([
-      "transactions:attachments",
+      "transactions",
+      "attachments",
       "attach",
       "--transaction-id",
       a.transactionId,
@@ -138,6 +145,42 @@ export class CliMercuryClient implements MercuryClient {
       "--attachment-type",
       "receipt",
     ]);
+  }
+
+  /**
+   * Fails unless the installed CLI is new enough. 0.14.0 added `request-transfer`, which
+   * request mode needs; older builds also lack commands this client uses.
+   */
+  async assertSupportedVersion(): Promise<string> {
+    const version = await new Promise<string>((resolve, reject) =>
+      execFile(
+        this.#o.binary,
+        ["--version"],
+        {
+          env: { PATH: process.env.PATH ?? "/usr/bin:/bin", MERCURY_NO_UPDATE_CHECK: "1" },
+          timeout: 10_000,
+        },
+        (error, stdout) => {
+          if (error) {
+            reject(
+              new MercuryClientError(
+                (error as NodeJS.ErrnoException).code === "ENOENT"
+                  ? `Mercury CLI not found ("${this.#o.binary}"). Install: https://github.com/MercuryTechnologies/mercury-cli`
+                  : "Could not read the Mercury CLI version",
+              ),
+            );
+            return;
+          }
+          resolve(/(\d+\.\d+\.\d+)/.exec(stdout)?.[1] ?? "0.0.0");
+        },
+      ),
+    );
+    if (compareVersions(version, MIN_CLI_VERSION) < 0) {
+      throw new MercuryClientError(
+        `Mercury CLI ${version} is too old. This server needs ${MIN_CLI_VERSION} or later. Run: mercury upgrade`,
+      );
+    }
+    return version;
   }
 
   // ---------- plumbing ----------
@@ -168,7 +211,11 @@ export class CliMercuryClient implements MercuryClient {
   }
 
   #exec(argv: string[], token: Secret, role: "read" | "write"): Promise<Record<string, unknown>[]> {
-    const args = this.#o.environment === "sandbox" ? ["--environment", "sandbox", ...argv] : argv;
+    const globals = [
+      ...(this.#o.baseUrl ? ["--base-url", this.#o.baseUrl] : []),
+      ...(this.#o.environment === "sandbox" ? ["--environment", "sandbox"] : []),
+    ];
+    const args = [...globals, ...argv];
     this.#o.onCommand?.([this.#o.binary, ...args], role);
     const env: NodeJS.ProcessEnv = {
       // Allowlisted environment only. Nothing else from the parent leaks into the child.
@@ -200,7 +247,7 @@ export class CliMercuryClient implements MercuryClient {
               .slice(0, 600);
             reject(
               new MercuryClientError(
-                `Mercury CLI failed (${args.slice(0, 2).join(" ")}): ${detail}`,
+                `Mercury CLI failed (${argv.slice(0, 2).join(" ")}): ${detail}`,
                 true,
               ),
             );
@@ -211,7 +258,7 @@ export class CliMercuryClient implements MercuryClient {
           } catch {
             reject(
               new MercuryClientError(
-                `Could not parse Mercury CLI output for "${args.slice(0, 2).join(" ")}"`,
+                `Could not parse Mercury CLI output for "${argv.slice(0, 2).join(" ")}"`,
               ),
             );
           }
@@ -219,6 +266,18 @@ export class CliMercuryClient implements MercuryClient {
       );
     });
   }
+}
+
+export const MIN_CLI_VERSION = "0.14.0";
+
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return Math.sign(d);
+  }
+  return 0;
 }
 
 /** Exact CLI invocation for a money movement. Exported for contract tests and the docs. */

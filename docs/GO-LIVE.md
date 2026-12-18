@@ -5,6 +5,8 @@
 ## Hard rules
 
 - **Never print, log, echo, or paste an API key.** Your user creates and stores keys. You never ask for one in chat.
+- **Never run `pnpm approval:setup`, and never read the `approval` keychain item.** Only your user does that, in their own terminal.
+- **Approvals come from your user.** When they approve in chat, pass their reply to `execute_proposal` as `approval`, word for word. Never write one yourself.
 - **Request mode only, until stage 7.** Never set `MERCURY_MCP_EXEC=direct` before then.
 - **Never more than $1.00.** Until stage 7, only between your user's own Mercury accounts. Never create a recipient.
 - **Before anything that talks to real Mercury, say what it will do and wait for your user's yes.**
@@ -29,40 +31,47 @@ No commands. Answer:
 
 1. What OS do you run on? Is it the same machine your user sits at, or a different one?
 2. How do you add an MCP server? Do you need a restart to see new tools?
-3. When an MCP tool asks the user for input (MCP "elicitation"), can your user see and answer it? If you don't know, say so. Stage 1 will tell us.
 
-## Stage 1: Pretend Mercury
+## Stage 1: Pretend Mercury, approved in chat
 
-Follow [AGENTS.md](../AGENTS.md) steps 1 to 3. Then have your user ask: "Top up my Wells Fargo checking with $2,500 from Ops Checking."
+**Your user** connects their authenticator app (1Password, Google Authenticator, or similar). They do this themselves, in a terminal on the machine that runs the server, because it shows a secret you must never see:
+
+```bash
+cd /path/to/mercury-mcp && git pull && pnpm install && pnpm approval:setup
+```
+
+It shows a QR code to scan, checks one code from the app, and stores the secret in the keychain.
+
+Then follow [AGENTS.md](../AGENTS.md) steps 1 to 3, with these two settings in the server's environment: `MERCURY_MCP_CLIENT=fake` and `MERCURY_MCP_APPROVAL=chat`. Restart the server if you need to. Have your user ask: "Top up my Wells Fargo checking with $2,500 from Ops Checking."
+
+Show the card in chat as it is. Your user approves by replying with the card's code and the 6-digit code from their app, like `C745-9B56 482913`. Call `execute_proposal` with `approval` set to that reply.
 
 Answers:
 
-1. Did the tools show up?
-2. Did an approval box appear where your user chats with you? If a browser page opened instead, on which machine?
-3. After approving, ask to run the same card again. Was it refused?
+1. Did the card show up in your chat, with the line saying how to approve?
+2. Did the approval work? What did `execute_proposal` return?
+3. Ask to run the same card again. Was it refused?
+4. Have your user reply with just "yes" on a new card. Was it refused?
 
-## Stage 2: The Mercury CLI (no key needed)
+## Stage 2: The Mercury CLI against a pretend Mercury API (no key needed)
 
-Install the official [Mercury CLI](https://github.com/MercuryTechnologies/mercury-cli) as its README says. Then run each of these and include the output:
+The server needs Mercury CLI 0.14.0 or later. Ask your user first, then upgrade:
 
 ```bash
+mercury upgrade
 mercury --version
-mercury accounts list --help
-mercury recipients list --help
-mercury payments retrieve-transactions --help
-mercury payments transfer --help
-mercury request-transfer request-transfer --help
-mercury payments request --help
-mercury transactions update --help
-mercury transactions:attachments attach --help
+```
+
+Then run the contract test. It runs your real `mercury` binary against a pretend Mercury API on `127.0.0.1`, with a fake key, and checks every request the CLI sends. It runs write commands, but they can only reach that local mock. Nothing goes to Mercury.
+
+```bash
+cd /path/to/mercury-mcp && MERCURY_CLI_CONTRACT_BIN="$(command -v mercury)" pnpm test:cli-contract
 ```
 
 Answers:
 
-1. Is there a flag that skips the "Proceed?" prompt, like `--yes`? What is it called exactly?
-2. Does `--format json` exist?
-3. Does `--environment sandbox` exist?
-4. Do any flag names differ from the commands above?
+1. What version did `mercury --version` print?
+2. Did all 6 contract tests pass? If not, give each failing test's name and error.
 
 ## Stage 3: Read real Mercury (read-only key)
 
@@ -90,11 +99,11 @@ MERCURY_API_KEY="$(security find-generic-password -s mercury-mcp -a read -w)" \
   mercury accounts list --format json | jq '[paths(scalars) | map(tostring) | join(".")] | unique'
 ```
 
-Do the same for `recipients list` and for `payments retrieve-transactions --account-id <id>`.
+Do the same for `recipients list` and for `transactions list --account-id <id> --max-items 3`.
 
 ## Stage 4: Dry-run write (nothing is sent)
 
-Still with `MERCURY_MCP_DRY_RUN=1`. Ask: "Move $1.00 from <one of my Mercury accounts> to <another of my Mercury accounts>." Show the card. Your user approves with the code.
+Still with `MERCURY_MCP_DRY_RUN=1`. Ask: "Move $1.00 from <one of my Mercury accounts> to <another of my Mercury accounts>." Show the card. Your user approves in chat.
 
 Answers:
 
@@ -108,7 +117,7 @@ Your user creates a **Send Money with Approval** key and stores it as `write`, t
 
 Say exactly what will happen: Mercury will get an approval request for $1.00 between your user's own accounts, and no money moves unless they approve it in the Mercury app. Wait for their yes.
 
-Ask for the same $1.00 move. Your user approves with the code.
+Ask for the same $1.00 move. Your user approves in chat.
 
 Answers:
 
@@ -118,7 +127,7 @@ Answers:
 
 ## Stage 6: A note on a real transaction (optional)
 
-Ask: "Add the note 'mercury-mcp test' to <a recent transaction>." Your user approves with the code. They can delete the note in the Mercury app afterwards.
+Ask: "Add the note 'mercury-mcp test' to <a recent transaction>." Your user approves in chat. They can delete the note in the Mercury app afterwards.
 
 Answers:
 
@@ -129,11 +138,10 @@ Answers:
 
 Only after stages 1 to 5 pass. This is the original story: money moves on your user's yes in chat alone. Mercury doesn't ask again.
 
-1. **Confirm flag.** Set `MERCURY_MCP_CLI_CONFIRM_FLAG` to the flag stage 2 found for skipping the "Proceed?" prompt. If there isn't one, stop and report BLOCKED: the CLI would wait forever for a `y`.
-2. **Key.** Your user stores their IP-allowlisted **Send Money** key as `write`, replacing the approval key. On macOS: `security add-generic-password -U -s mercury-mcp -a write -w`. The server must run on the allowlisted Mac.
-3. **Mode.** Set `MERCURY_MCP_EXEC=direct`. Keep `MERCURY_MCP_MAX_TRANSFER=1`. Restart if you need to.
-4. **Say it plainly and wait for yes:** "This will send $1.00 from <Mercury account> to <your Wells Fargo recipient> by ACH, for real, as soon as you type the code. Mercury won't ask again."
-5. Ask: "Top up my Wells Fargo with $1.00 from <Mercury account>." Use the existing Wells Fargo recipient only. Your user approves with the code.
+1. **Key.** Your user stores their IP-allowlisted **Send Money** key as `write`, replacing the approval key. On macOS: `security add-generic-password -U -s mercury-mcp -a write -w`. The server must run on the allowlisted Mac.
+2. **Mode.** Set `MERCURY_MCP_EXEC=direct`. Keep `MERCURY_MCP_MAX_TRANSFER=1`. Restart if you need to.
+3. **Say it plainly and wait for yes:** "This will send $1.00 from <Mercury account> to <your Wells Fargo recipient> by ACH, for real, as soon as you approve. Mercury won't ask again."
+4. Ask: "Top up my Wells Fargo with $1.00 from <Mercury account>." Use the existing Wells Fargo recipient only. Your user approves in chat.
 
 Answers:
 

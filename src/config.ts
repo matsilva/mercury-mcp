@@ -1,6 +1,7 @@
 import type { ExecMode, PaymentMethod } from "./client/MercuryClient.js";
 import { parseDollars } from "./money.js";
 import { DEFAULT_POLICY, type Policy } from "./policy.js";
+import type { ApprovalChannelChoice } from "./server.js";
 
 /**
  * All configuration is non-secret and comes from the environment. Tokens are handled
@@ -13,6 +14,7 @@ export interface Config {
   cliBinary: string;
   cliConfirmFlag: string | null;
   loopbackApprover: boolean;
+  approval: ApprovalChannelChoice;
   policy: Policy;
 }
 
@@ -20,6 +22,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const mode = (env.MERCURY_MCP_EXEC ?? "request") as ExecMode;
   if (mode !== "request" && mode !== "direct")
     throw new Error("MERCURY_MCP_EXEC must be request or direct");
+  const approval = (env.MERCURY_MCP_APPROVAL || "auto") as ApprovalChannelChoice;
+  if (!["auto", "chat", "dialog", "browser"].includes(approval))
+    throw new Error("MERCURY_MCP_APPROVAL must be auto, chat, dialog or browser");
   const methods = (env.MERCURY_MCP_PAYMENT_METHODS?.split(",").map((s) => s.trim()) ??
     DEFAULT_POLICY.allowedPaymentMethods) as PaymentMethod[];
   return {
@@ -32,6 +37,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? null
         : (env.MERCURY_MCP_CLI_CONFIRM_FLAG ?? "--yes"),
     loopbackApprover: env.MERCURY_MCP_LOOPBACK_APPROVER !== "0",
+    approval,
     policy: {
       ...DEFAULT_POLICY,
       mode,

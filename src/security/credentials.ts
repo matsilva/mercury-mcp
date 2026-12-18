@@ -29,7 +29,22 @@ export interface Credentials {
 }
 
 /** Runs a keychain lookup; returns the secret or null. Injectable for tests. */
-export type KeychainLookup = (role: TokenRole) => Promise<string | null>;
+export type KeychainLookup = (account: TokenRole | "approval") => Promise<string | null>;
+
+export const APPROVAL_SECRET_ENV = "MERCURY_MCP_APPROVAL_SECRET";
+
+/**
+ * The authenticator secret for chat approval (see src/approvers/ChatApprover.ts). Same sources
+ * as tokens: env, then the keychain (account "approval"). Created by `pnpm approval:setup`.
+ */
+export async function loadApprovalSecret(
+  env: NodeJS.ProcessEnv = process.env,
+  keychain: KeychainLookup = osKeychainLookup,
+): Promise<Secret | undefined> {
+  const raw =
+    env[APPROVAL_SECRET_ENV]?.trim() || (await keychain("approval").catch(() => null))?.trim();
+  return raw ? new Secret(raw) : undefined;
+}
 
 export async function loadCredentials(
   env: NodeJS.ProcessEnv = process.env,
@@ -59,12 +74,12 @@ export function normalizeToken(raw: string): string {
 
 const run = promisify(execFile);
 
-export const osKeychainLookup: KeychainLookup = async (role) => {
+export const osKeychainLookup: KeychainLookup = async (account) => {
   try {
     if (platform() === "darwin") {
       const { stdout } = await run(
         "security",
-        ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", role, "-w"],
+        ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"],
         { timeout: 5_000 },
       );
       return stdout.trim() || null;
@@ -72,7 +87,7 @@ export const osKeychainLookup: KeychainLookup = async (role) => {
     if (platform() === "linux") {
       const { stdout } = await run(
         "secret-tool",
-        ["lookup", "service", KEYCHAIN_SERVICE, "account", role],
+        ["lookup", "service", KEYCHAIN_SERVICE, "account", account],
         { timeout: 5_000 },
       );
       return stdout.trim() || null;

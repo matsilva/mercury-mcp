@@ -13,7 +13,17 @@ claude mcp add mercury-approvals -e MERCURY_MCP_DRY_RUN=1 -- pnpm --silent --dir
 claude mcp add mercury-approvals -- pnpm --silent --dir /path/to/mercury-mcp start
 ```
 
-Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury-cli) on `PATH` and tokens in your keychain or environment. See [Creating and storing tokens](SECURITY.md#creating-and-storing-tokens).
+Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury-cli) 0.14.0 or later on `PATH` (`mercury upgrade`), and tokens in your keychain or environment. See [Creating and storing tokens](SECURITY.md#creating-and-storing-tokens).
+
+## Approving in chat
+
+Some agents can't show MCP approval boxes. With those, you approve right in the chat:
+
+1. In your own terminal, on the machine that runs the server, run `pnpm approval:setup` and scan the QR code with your authenticator app. Don't let your agent run it: it shows a secret.
+2. Restart the server. Optionally set `MERCURY_MCP_APPROVAL=chat`.
+3. When your agent shows a card, reply with the card's code and the 6-digit code from your app: `C745-9B56 482913`.
+
+Your agent passes your reply along. It can copy the card's code, but it can't make up the 6-digit code. Each 6-digit code works once, and five wrong ones lock chat approval for 15 minutes.
 
 | Env var                         | Default               |                                                                                                          |
 | ------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -25,7 +35,9 @@ Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury
 | `MERCURY_MCP_PAYMENT_METHODS`   | `ach,realTimePayment` | allowed methods                                                                                          |
 | `MERCURY_MCP_METADATA_APPROVAL` | on                    | `off` lets note, category, and receipt edits skip the dialog. Money movement **always** asks             |
 | `MERCURY_MCP_RECEIPT_DIR`       | unset                 | receipts must live under this directory                                                                  |
-| `MERCURY_MCP_LOOPBACK_APPROVER` | on                    | `0` = fail closed on clients without elicitation                                                         |
+| `MERCURY_MCP_APPROVAL`          | `auto`                | `chat`, `dialog` (MCP approval box), or `browser`. `auto` = chat if set up, else box, else browser       |
+| `MERCURY_MCP_APPROVAL_SECRET`   | unset                 | authenticator secret for chat approval, if not in the keychain. Prefer `pnpm approval:setup`             |
+| `MERCURY_MCP_LOOPBACK_APPROVER` | on                    | `0` = never open the browser approval page                                                               |
 
 ## Tools
 
@@ -35,7 +47,7 @@ Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury
 | `propose_transfer`                                      | Card for moving money to your own account or an **existing** recipient (no recipient creation, by design). |
 | `propose_transaction_update`                            | Card for a note and/or category change.                                                                    |
 | `propose_receipt_attachment`                            | Card for attaching a PDF or image. The file is fingerprinted, and a changed file is refused.               |
-| `execute_proposal`                                      | Takes **only** `proposal_id`. Asks the human, then executes that proposal once.                            |
+| `execute_proposal`                                      | Takes `proposal_id`, plus your chat reply as `approval` when you approve in chat. Runs that proposal once. |
 | `get_proposal`, `cancel_proposal`                       | Inspect, or kill for good.                                                                                 |
 
 ---

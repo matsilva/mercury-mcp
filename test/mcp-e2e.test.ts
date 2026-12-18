@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
+import type { Approver } from "../src/approvers/Approver.js";
 import { FakeMercuryClient } from "../src/client/FakeMercuryClient.js";
 import { DEFAULT_POLICY } from "../src/policy.js";
 import { Redactor } from "../src/security/redact.js";
@@ -13,7 +14,11 @@ import { createServer } from "../src/server.js";
  * "user" answers elicitation requests; the "model" can only call tools.
  */
 async function connect(
-  opts: { elicit?: (msg: string) => ElicitResult; writesEnabled?: boolean } = {},
+  opts: {
+    elicit?: (msg: string) => ElicitResult;
+    writesEnabled?: boolean;
+    chatApprover?: Approver;
+  } = {},
 ) {
   const fake = new FakeMercuryClient();
   const redactor = new Redactor();
@@ -24,6 +29,7 @@ async function connect(
     policy: DEFAULT_POLICY,
     redactor,
     fallbackApprover: null,
+    chatApprover: opts.chatApprover ?? null,
     writesEnabled: opts.writesEnabled ?? true,
   });
   const client = new Client(
@@ -74,9 +80,11 @@ describe("MCP surface", () => {
       "propose_transfer",
     ]);
     expect(names.some((n) => /approve|confirm|grant/.test(n))).toBe(false);
-    // execute takes nothing but the id: the model cannot change the proposal at execution time.
+    // execute takes the id plus, for chat approval, the user's reply relayed word for word.
+    // Nothing in it can change the proposal, and the reply only counts if it carries a code
+    // from the user's authenticator app (test/chat-approval.test.ts).
     const exec = (await client.listTools()).tools.find((t) => t.name === "execute_proposal");
-    expect(Object.keys(exec?.inputSchema.properties ?? {})).toEqual(["proposal_id"]);
+    expect(Object.keys(exec?.inputSchema.properties ?? {})).toEqual(["proposal_id", "approval"]);
   });
 
   it("without a write token only read tools exist", async () => {

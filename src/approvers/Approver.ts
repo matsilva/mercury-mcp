@@ -3,7 +3,9 @@
  *
  * The defining property: the model cannot answer it. MCP elicitation is rendered by the client
  * UI and answered by the user; the loopback page is opened in the user's browser with a secret
- * URL that never appears in tool output. There is deliberately no `approve` tool.
+ * URL that never appears in tool output; chat approval needs a code from the user's
+ * authenticator app, which the model can relay but never produce. There is deliberately no
+ * `approve` tool.
  */
 export interface ApprovalCard {
   proposalId: string;
@@ -21,8 +23,11 @@ export type ApproverOutcome =
   | { kind: "pending"; message: string };
 
 export interface Approver {
-  readonly channel: "elicitation" | "loopback";
-  request(card: ApprovalCard): Promise<ApproverOutcome>;
+  readonly channel: "elicitation" | "loopback" | "chat";
+  /** `reply` is what the user typed in chat to approve, relayed by the model (chat channel only). */
+  request(card: ApprovalCard, reply?: string): Promise<ApproverOutcome>;
+  /** One line telling the user how to approve this card. */
+  howToApprove(code: string): string;
 }
 
 export function normalizeCode(code: unknown): string {

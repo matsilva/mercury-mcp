@@ -125,7 +125,9 @@ describe("execute: only after the human approves that exact proposal", () => {
   it("with no human-facing approval channel, writes fail closed", async () => {
     const { service, client } = setup({ human: null });
     const r = await service.proposeMoveMoney({ from: "acc_ops", to: "rcp_wf", amountCents: 100 });
-    await expect(service.execute(r.proposal.id)).rejects.toThrow(/cannot show an approval prompt/);
+    await expect(service.execute(r.proposal.id)).rejects.toThrow(
+      /No way to ask the user for approval/,
+    );
     expect(client.writes).toHaveLength(0);
   });
 
@@ -139,7 +141,9 @@ describe("execute: only after the human approves that exact proposal", () => {
       to: "rcp_wf",
       amountCents: 100,
     });
-    await expect(service.execute(money.proposal.id)).rejects.toThrow(/approval prompt/);
+    await expect(service.execute(money.proposal.id)).rejects.toThrow(
+      /No way to ask the user for approval/,
+    );
     const meta = await service.proposeTransactionUpdate({
       transactionId: "txn_aws",
       category: "Cloud hosting",

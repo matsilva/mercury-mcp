@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { ChatApprover } from "./approvers/ChatApprover.js";
 import { LoopbackApprover } from "./approvers/LoopbackApprover.js";
 import { CliMercuryClient } from "./client/CliMercuryClient.js";
 import { FakeMercuryClient } from "./client/FakeMercuryClient.js";
 import type { MercuryClient } from "./client/MercuryClient.js";
 import { loadConfig } from "./config.js";
-import { loadCredentials } from "./security/credentials.js";
+import { loadApprovalSecret, loadCredentials } from "./security/credentials.js";
 import { Redactor } from "./security/redact.js";
 import { createServer } from "./server.js";
 
@@ -37,6 +38,8 @@ async function main(): Promise<void> {
         ? (argv, role) => role === "write" && log(`DRY RUN would run: ${argv.join(" ")}`)
         : undefined,
     });
+    const version = await (client as CliMercuryClient).assertSupportedVersion();
+    log(`mercury cli ${version}`);
     writesEnabled = Boolean(creds.write) || config.dryRun;
     log(
       `client=mercury-cli env=${config.environment} exec=${config.policy.mode} dryRun=${config.dryRun} ` +
@@ -44,11 +47,18 @@ async function main(): Promise<void> {
     );
   }
 
+  const approvalSecret = await loadApprovalSecret();
+  redactor.track(approvalSecret);
+  const chatApprover = approvalSecret ? new ChatApprover(approvalSecret) : null;
+  log(`approval=${config.approval} chat=${chatApprover ? "ready" : "not set up"}`);
+
   const { server } = createServer({
     client,
     policy: config.policy,
     redactor,
     fallbackApprover: config.loopbackApprover ? new LoopbackApprover() : null,
+    chatApprover,
+    approval: config.approval,
     writesEnabled,
     log,
   });

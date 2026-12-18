@@ -35,6 +35,10 @@ export class LoopbackApprover implements Approver {
 
   constructor(private readonly open: UrlOpener = openInBrowser) {}
 
+  howToApprove(code: string): string {
+    return `If they want to go ahead, call execute_proposal: an approval page opens in a browser on the machine running this server, where they type the code ${code}.`;
+  }
+
   async request(card: ApprovalCard): Promise<ApproverOutcome> {
     await this.#ensureServer();
     const existing = this.#byProposal.get(card.proposalId);

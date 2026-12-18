@@ -21,6 +21,8 @@ sequenceDiagram
   S-->>M: pending_mercury_approval (no money moved yet)
 ```
 
+Approving in chat swaps the two `U` lines. The model shows the card, the user replies `2533-BFEF 482913`, and the model calls `execute_proposal(proposal_id, approval)` with that reply. The server checks the card code and the authenticator code, then continues the same way.
+
 ## Code layout
 
 ```
@@ -29,11 +31,12 @@ src/
   client/CliMercuryClient.ts   Mercury CLI adapter (execFile, env-only token, dry run)
   client/FakeMercuryClient.ts  in-memory Mercury for trying it and tests
   proposals/                   proposal + canonical digest, state machine, HMAC approvals
-  approvers/                   MCP elicitation approver, loopback page approver
-  security/                    Secret, credentials (env/keychain), redaction
+  approvers/                   approval box (MCP elicitation), chat + authenticator code, browser page
+  security/                    Secret, credentials (env/keychain), redaction, authenticator codes
   service.ts                   propose / execute core (MCP-agnostic)
   server.ts                    MCP tools (thin)
-test/                          80 tests + stub CLI
+  setup-approval.ts            pnpm approval:setup: connect an authenticator app
+test/                          91 tests + stub CLI
 docs/                          SECURITY, UPGRADE, zine
 ```
 

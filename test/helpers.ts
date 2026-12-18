@@ -22,6 +22,9 @@ export class ScriptedHuman implements Approver {
     this.decisions.push(d);
     return this;
   }
+  howToApprove(code: string): string {
+    return `An approval box will ask them to type the code ${code}.`;
+  }
   async request(card: ApprovalCard): Promise<ApproverOutcome> {
     this.seen.push(card);
     const next = this.decisions.shift();
