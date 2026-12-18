@@ -5,8 +5,8 @@
 ## Hard rules
 
 - **Never print, log, echo, or paste an API key.** Your user creates and stores keys. You never ask for one in chat.
-- **Never set `MERCURY_MCP_EXEC=direct`.** Request mode only.
-- **Never more than $1.00, and only between your user's own Mercury accounts.** Never create a recipient.
+- **Request mode only, until stage 7.** Never set `MERCURY_MCP_EXEC=direct` before then.
+- **Never more than $1.00.** Until stage 7, only between your user's own Mercury accounts. Never create a recipient.
 - **Before anything that talks to real Mercury, say what it will do and wait for your user's yes.**
 - **Keep reports private.** Replace balances with `$X` and account or transaction IDs with `<id>`. Never commit a report to this repo: it's public.
 - **Run `git pull` in the repo before each stage.** Fixes land between rounds.
@@ -75,7 +75,7 @@ security add-generic-password -s mercury-mcp -a read -w
 secret-tool store --label "mercury-mcp read" service mercury-mcp account read
 ```
 
-Change the MCP server's environment: remove `MERCURY_MCP_CLIENT`, and add `MERCURY_MCP_DRY_RUN=1`. Restart if you need to. Then call `list_accounts`, `list_recipients`, and `list_transactions` with a limit of 3.
+Change the MCP server's environment: remove `MERCURY_MCP_CLIENT`, and add `MERCURY_MCP_DRY_RUN=1` and `MERCURY_MCP_MAX_TRANSFER=1`. Keep that $1 cap from here on: the server refuses any card above it. Restart if you need to. Then call `list_accounts`, `list_recipients`, and `list_transactions` with a limit of 3.
 
 Answers:
 
@@ -125,6 +125,25 @@ Answers:
 1. Did the note show up in Mercury?
 2. Any errors?
 
+## Stage 7: The real top-up, direct mode ($1.00 to Wells Fargo)
+
+Only after stages 1 to 5 pass. This is the original story: money moves on your user's yes in chat alone. Mercury doesn't ask again.
+
+1. **Confirm flag.** Set `MERCURY_MCP_CLI_CONFIRM_FLAG` to the flag stage 2 found for skipping the "Proceed?" prompt. If there isn't one, stop and report BLOCKED: the CLI would wait forever for a `y`.
+2. **Key.** Your user stores their IP-allowlisted **Send Money** key as `write`, replacing the approval key. On macOS: `security add-generic-password -U -s mercury-mcp -a write -w`. The server must run on the allowlisted Mac.
+3. **Mode.** Set `MERCURY_MCP_EXEC=direct`. Keep `MERCURY_MCP_MAX_TRANSFER=1`. Restart if you need to.
+4. **Say it plainly and wait for yes:** "This will send $1.00 from <Mercury account> to <your Wells Fargo recipient> by ACH, for real, as soon as you type the code. Mercury won't ask again."
+5. Ask: "Top up my Wells Fargo with $1.00 from <Mercury account>." Use the existing Wells Fargo recipient only. Your user approves with the code.
+
+Answers:
+
+1. What did `execute_proposal` return? (Mask IDs.)
+2. Does the $1.00 payment show in Mercury, and later at Wells Fargo?
+3. Ask to run the same card again. Was it refused?
+4. Ask for $2.00. Was the card refused by the $1 cap?
+
+Afterwards, switch back: remove `MERCURY_MCP_EXEC`, and your user stores the Send Money with Approval key as `write` again.
+
 ## Done
 
-Once stages 1 to 5 pass, every guess in [LIMITS.md](LIMITS.md) about the CLI has been checked against real Mercury.
+Once stages 1 to 5 pass, every guess in [LIMITS.md](LIMITS.md) about the CLI has been checked against real Mercury. Once stage 7 passes, the Wells Fargo top-up works the way it should have from the start: grokbot suggests, you approve, it runs once.
