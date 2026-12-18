@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>The Wells Fargo top-up: a one-page zine</title>
+<title>The Wells Fargo top-up: a tiny interactive zine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Shantell+Sans:wght@400;600&display=swap" rel="stylesheet">
 <!--
   Unofficial zine by a Mercury customer (Mat Silva, https://x.com/matsilva). Not affiliated with or endorsed by Mercury.
-  No Mercury logos or proprietary fonts. ?state=approved opens it already approved (used for the README image).
+  No Mercury logos or proprietary fonts. One idea per slide; #N opens slide N (used to render the README image).
 -->
 <style>
   :root {
@@ -21,280 +21,423 @@
     --mist: #dcd6ff;
     --mint: #9ee2c3;
     --rose: #f08ba5;
-    --violet: #5d50bf;
     --serif: "Newsreader", Georgia, serif;
     --hand: "Shantell Sans", "Comic Neue", system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
-  body { background: #0e0d24; font-family: var(--serif); color: var(--paper); }
-
-  .sheet {
-    max-width: 1200px; margin: 0 auto; padding: 64px 64px 40px;
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: var(--serif); color: var(--paper); overflow: hidden;
     background:
-      radial-gradient(70% 50% at 85% 0%, rgba(183,173,247,.26), transparent 65%),
-      radial-gradient(60% 40% at 0% 100%, rgba(158,226,195,.12), transparent 65%),
+      radial-gradient(70% 55% at 85% 0%, rgba(183,173,247,.24), transparent 65%),
+      radial-gradient(60% 45% at 0% 100%, rgba(158,226,195,.1), transparent 65%),
       var(--night);
   }
-  .hand { font-family: var(--hand); }
-  h1 { font-weight: 400; font-size: clamp(48px, 7vw, 84px); line-height: .98; letter-spacing: -.02em; font-variation-settings: "opsz" 72; }
-  .lede { font-size: 24px; line-height: 1.4; max-width: 34ch; color: var(--mist); margin-top: 20px; }
 
-  .top { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: end; }
-  .before { color: var(--mist); }
-  .before figcaption { font: 400 16px/1.35 var(--hand); opacity: .75; max-width: 24ch; margin-top: 6px; }
-
-  .main { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 56px; margin-top: 56px; align-items: start; }
-
-  .steps { list-style: none; padding: 0; display: grid; gap: 30px; counter-reset: s; }
-  .steps li { display: grid; grid-template-columns: 52px 1fr; gap: 14px; counter-increment: s; transition: opacity .3s; }
-  .steps li::before {
-    content: counter(s); font: 600 22px/48px var(--hand); text-align: center;
-    width: 48px; height: 48px; border: 2.5px solid var(--lav); border-radius: 50%; color: var(--lav);
+  .deck { position: relative; height: 100dvh; overflow: hidden; }
+  .slide {
+    position: absolute; inset: 0 0 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 34px; padding: 40px 28px 0; text-align: center;
+    opacity: 0; visibility: hidden; transform: translateX(24px);
+    transition: opacity .35s ease, transform .35s ease, visibility 0s .35s;
   }
-  .steps li.on::before { background: var(--lav); color: var(--night); }
-  .steps h2 { font-weight: 400; font-size: 32px; line-height: 1.1; letter-spacing: -.01em; }
-  .steps p { font-size: 19px; line-height: 1.45; color: var(--mist); margin-top: 6px; max-width: 34ch; }
+  .slide.here { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease, transform .35s ease; }
+  .slide.gone { transform: translateX(-24px); }
 
-  .credit { margin-top: 40px; padding-top: 22px; border-top: 1.5px dashed rgba(220,214,255,.25); font-size: 17px; line-height: 1.5; color: var(--mist); max-width: 46ch; opacity: .85; }
+  h1, h2 { font-weight: 400; letter-spacing: -.02em; font-variation-settings: "opsz" 72; text-wrap: balance; }
+  h1 { font-size: clamp(54px, 9vw, 104px); line-height: .96; }
+  h2 { font-size: clamp(36px, 5.4vw, 60px); line-height: 1.06; max-width: 17ch; }
+  .say { font-size: clamp(19px, 2.2vw, 24px); line-height: 1.4; color: var(--mist); max-width: 32ch; text-wrap: balance; }
+  .hand { font-family: var(--hand); }
+  .byline { font: 400 18px var(--hand); color: var(--lav); }
+  a { color: inherit; text-underline-offset: 3px; }
 
-  /* the live card */
-  .stage { position: relative; }
+  svg { overflow: visible; max-width: 100%; height: auto; }
+  .wob { filter: url(#wobble); }
+  .stroke { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* the card */
+  [data-card] { width: min(440px, 100%); }
   .card {
-    position: relative; background: #fff; color: var(--ink); border-radius: 20px; padding: 26px 28px 24px;
-    box-shadow: 0 30px 60px -28px rgba(0,0,0,.7); transform: rotate(-1deg); font-size: 18px; line-height: 1.55;
+    position: relative; width: 100%; background: #fff; color: var(--ink); text-align: left;
+    border-radius: 20px; padding: 24px 28px; font-size: 18px; line-height: 1.55; transform: rotate(-1deg);
+    box-shadow: 0 30px 60px -28px rgba(0,0,0,.7);
   }
   .card .kicker { font: 400 16px var(--hand); opacity: .6; }
-  .card .amt { font-size: 52px; letter-spacing: -.02em; line-height: 1.05; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+  .card .amt { font-size: 48px; letter-spacing: -.02em; line-height: 1.05; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
   .row { display: flex; justify-content: space-between; gap: 12px; }
   .row > span:first-child { opacity: .6; }
-  .card hr { border: 0; border-top: 1.5px dashed rgba(42,40,86,.2); margin: 12px 0; }
+  .card hr { border: 0; border-top: 1.5px dashed rgba(42,40,86,.2); margin: 10px 0; }
   .num { font-variant-numeric: tabular-nums; }
   .code { font: 600 18px var(--hand); letter-spacing: .06em; }
+  .hl { background: #e9fbf2; border-radius: 6px; margin: 0 -8px; padding: 0 8px; }
 
-  .ask { margin-top: 18px; }
+  .ask { margin-top: 16px; }
   .ask label { display: block; font: 400 16px var(--hand); opacity: .75; margin-bottom: 8px; }
   .ask .field { display: flex; gap: 10px; }
   .ask input {
     flex: 1; min-width: 0; font: 600 20px var(--hand); letter-spacing: .08em; text-transform: uppercase;
     color: var(--ink); background: var(--paper); border: 2px solid rgba(42,40,86,.25); border-radius: 12px; padding: 10px 14px;
   }
+  .card .note { margin-top: 10px; font-size: 17px; line-height: 1.4; }
+  .card .note:empty { display: none; }
+  .note.ok { color: #1f7a57; }
+  .note.no { color: #b8325a; }
+
   button {
     font: 600 17px var(--hand); color: var(--paper); background: var(--ink); border: 0; border-radius: 999px;
     padding: 12px 22px; cursor: pointer;
   }
   button:disabled { opacity: .35; cursor: not-allowed; }
+  button.big { font-size: 20px; padding: 14px 30px; background: var(--lav); color: var(--night); }
   button.ghost { background: transparent; color: var(--paper); border: 2px solid rgba(220,214,255,.45); }
   :focus-visible { outline: 3px solid var(--mint); outline-offset: 3px; }
-  .ask input:focus-visible { outline-offset: 1px; }
 
-  .status { margin-top: 16px; font-size: 17px; line-height: 1.45; min-height: 1.45em; }
-  .status.ok { color: #1f7a57; }
-  .status.no { color: #b8325a; }
-
-  .seal {
-    position: absolute; right: -30px; bottom: -44px; width: 140px; height: 140px; pointer-events: none;
-    opacity: 0; transform: rotate(-14deg) scale(1.6);
-  }
-  .approved .seal { opacity: 1; transform: rotate(-14deg) scale(1); transition: transform .35s cubic-bezier(.2,1.6,.4,1), opacity .15s; }
-  .broken .seal { opacity: .0; transform: rotate(8deg) translateY(60px) scale(.9); transition: transform .5s ease-in, opacity .5s ease-in; }
-  .shake .card { animation: shake .4s; }
+  .seal { position: absolute; right: -96px; bottom: -64px; width: 140px; height: 140px; pointer-events: none; transform: rotate(-14deg); }
+  .here .seal { animation: stamp .45s cubic-bezier(.2,1.6,.4,1) .25s both; }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-14deg) scale(1.7); } }
+  .shake { animation: shake .4s; }
   @keyframes shake { 25% { translate: -8px 0; } 50% { translate: 7px 0; } 75% { translate: -4px 0; } }
 
-  .approved .ask, .broken .ask, .spent .ask { display: none; }
-  .approved .status, .broken .status, .spent .status { padding-right: 96px; }
-  .tries { margin-top: 30px; display: none; }
-  .approved .tries, .broken .tries, .spent .tries { display: block; }
-  .tries p { font: 400 16px var(--hand); color: var(--mist); margin-bottom: 10px; }
-  .tries .btns { display: flex; flex-wrap: wrap; gap: 10px; }
+  /* controls */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 96px; display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 0 28px; max-width: 1000px; margin: 0 auto;
+  }
+  .dots { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .dots button { width: 10px; height: 10px; padding: 0; border-radius: 50%; background: rgba(220,214,255,.25); }
+  .dots button[aria-current="step"] { background: var(--lav); transform: scale(1.3); }
+  .count { display: none; font-size: 16px; color: var(--mist); }
+  #next { min-width: 120px; background: var(--lav); color: var(--night); }
 
-  .under { margin-top: 64px; display: grid; grid-template-columns: auto 1fr; gap: 40px; align-items: center; }
-  .under p { font-size: 19px; line-height: 1.45; color: var(--mist); max-width: 40ch; }
-  .under h2 { font-weight: 400; font-size: 32px; line-height: 1.1; color: var(--paper); margin-bottom: 8px; }
-  .foot { margin-top: 48px; font: 400 15px var(--hand); color: var(--mist); opacity: .6; }
-
-  svg { overflow: visible; }
-  .wob { filter: url(#wobble); }
-  .stroke { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-
-  @media (max-width: 980px) {
-    .sheet { padding: 40px 22px 28px; }
-    .top, .main, .under { grid-template-columns: 1fr; }
-    .before svg, .under svg { max-width: 100%; height: auto; }
-    .seal { right: -8px; width: 120px; height: 120px; }
-    .card { transform: none; }
+  @media (max-width: 640px) {
+    .seal { right: -6px; bottom: -84px; width: 110px; height: 110px; }
+    .card { transform: none; padding: 20px; }
+    .bar { padding: 0 16px; }
+    .dots { display: none; }
+    .count { display: block; }
   }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before { transition: none !important; animation: none !important; }
+    .slide, .slide.here { transition: none; transform: none; }
+    .here .seal, .shake { animation: none; }
   }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="wobble"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <defs>
+    <radialGradient id="wax" cx="40%" cy="35%"><stop offset="0" stop-color="#cfc6ff"/><stop offset=".55" stop-color="#8f82ea"/><stop offset="1" stop-color="#5d50bf"/></radialGradient>
+    <path id="ring" d="M95 95 m-56 0 a56 56 0 1 1 112 0 a56 56 0 1 1 -112 0"/>
+  </defs>
 </svg>
 
-<main class="sheet">
-  <header class="top">
-    <div>
-      <p class="hand" style="color:var(--lav);font-size:18px">a one-page zine by a Mercury customer (<a href="https://x.com/matsilva" style="color:inherit">Mat Silva</a>)</p>
-      <h1 style="margin-top:14px">The Wells&nbsp;Fargo top&#8209;up</h1>
-      <p class="lede">I used to move money from a terminal on one allowlisted MacBook. Now my assistant proposes the transfer, and I approve it in the chat.</p>
-    </div>
-    <figure class="before">
-      <svg width="300" height="190" viewBox="0 0 300 190" role="img" aria-label="Doodle of a laptop terminal asking Proceed yes or no" class="wob">
-        <g class="stroke"><rect x="30" y="10" width="240" height="140" rx="12"/><path d="M0 166h300l-20 20H20z"/></g>
-        <text x="50" y="50" font-family="Shantell Sans" font-size="15" fill="currentColor">$ mercury payments</text>
-        <text x="66" y="74" font-family="Shantell Sans" font-size="15" fill="currentColor">create --amount 2500</text>
-        <text x="50" y="114" font-family="Shantell Sans" font-size="15" fill="currentColor" opacity=".6">Proceed? [Y/n] ▌</text>
-      </svg>
-      <figcaption>Before: a write token, an IP allowlist, and a scary prompt.</figcaption>
-    </figure>
-  </header>
+<main class="deck" id="deck">
 
-  <section class="main" id="zine">
-    <div>
-      <ol class="steps">
-        <li data-step="1" class="on">
-          <div><h2>The assistant proposes</h2>
-          <p>Nothing moves yet. You see the amount, both accounts, and your balance after.</p></div>
-        </li>
-        <li data-step="2">
-          <div><h2>You type the code</h2>
-          <p>The approval box comes to you. Only you can answer it.</p></div>
-        </li>
-        <li data-step="3">
-          <div><h2>It runs once</h2>
-          <p>Your approval works for this exact transfer, one time. Then Mercury asks for its own approval in the app.</p></div>
-        </li>
-      </ol>
-      <p class="credit">Mercury's own MCP can now request transfers too, per its docs this month. This adds the preview and the one-time code before the request.</p>
-    </div>
-
-    <div class="stage" id="stage">
-      <div class="card">
-        <div class="kicker">proposed payment</div>
-        <div class="amt" id="amt">$2,500.00</div>
-        <div class="row"><span>From</span><span>Ops Checking ••4410</span></div>
-        <div class="row"><span>To</span><span>Wells Fargo ••4821</span></div>
-        <div class="row"><span>Via</span><span>ACH</span></div>
-        <hr>
-        <div class="row"><span>Ops balance after</span><span class="num" id="after">$15,740.12</span></div>
-        <div class="row"><span>Approval code</span><span class="code" id="code">3B7E-5E86</span></div>
-        <form class="ask" id="ask">
-          <label for="typed">Type the code to approve</label>
-          <div class="field">
-            <input id="typed" autocomplete="off" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX">
-            <button id="approve" type="submit" disabled>Approve</button>
-          </div>
-        </form>
-        <p class="status" id="status" role="status" aria-live="polite"></p>
-        <svg class="seal" viewBox="0 0 190 190" aria-hidden="true">
-          <defs><radialGradient id="wax" cx="40%" cy="35%"><stop offset="0" stop-color="#cfc6ff"/><stop offset=".55" stop-color="#8f82ea"/><stop offset="1" stop-color="#5d50bf"/></radialGradient>
-            <path id="ring" d="M95 95 m-56 0 a56 56 0 1 1 112 0 a56 56 0 1 1 -112 0"/></defs>
-          <path class="wob" fill="url(#wax)" d="M95 8c18 4 22 16 38 18s28 14 30 30-8 24-2 40 12 30-2 44-26 6-40 18-22 24-40 20-20-18-36-24-30-10-32-28 12-26 8-42-14-30 0-42 30-2 44-12S78 4 95 8z"/>
-          <circle cx="95" cy="95" r="62" fill="none" stroke="#efeaff" stroke-opacity=".55" stroke-width="2"/>
-          <text font-family="Shantell Sans" font-size="12" fill="#f6f3ff" letter-spacing="1.5"><textPath href="#ring">approved ✳ this transfer ✳ one time ✳</textPath></text>
-          <text x="95" y="102" text-anchor="middle" font-family="Shantell Sans" font-weight="600" font-size="17" fill="#fff" id="sealcode">3B7E-5E86</text>
-        </svg>
-      </div>
-
-      <div class="tries">
-        <p>Now try to break it:</p>
-        <div class="btns">
-          <button class="ghost" type="button" id="tamper">Add 1¢</button>
-          <button class="ghost" type="button" id="again">Approve again</button>
-          <button class="ghost" type="button" id="reset">Start over</button>
-        </div>
-      </div>
-    </div>
+  <section class="slide" aria-label="Cover">
+    <p class="byline">a tiny zine by a Mercury customer (<a href="https://x.com/matsilva">Mat Silva</a>)</p>
+    <h1>The Wells&nbsp;Fargo top&#8209;up</h1>
+    <svg width="440" height="200" viewBox="0 30 440 200" role="img" aria-label="A paper plane flying $2,500 from one bank to another" class="wob" style="color:var(--mist)">
+      <g class="stroke"><path d="M20 210h110M30 210v-70M120 210v-70M22 140l53-36 53 36z M52 210v-48M98 210v-48M75 210v-48"/></g>
+      <g class="stroke"><path d="M310 210h110M320 210v-70M410 210v-70M312 140l53-36 53 36z M342 210v-48M388 210v-48M365 210v-48"/></g>
+      <path d="M95 96 C 170 10, 270 10, 345 92" class="stroke" stroke-dasharray="2 12" style="color:var(--lav)"/>
+      <g transform="translate(206 26) rotate(12)" class="stroke" style="color:var(--paper)"><path d="M0 22 L58 0 L36 46 L26 30 Z M26 30 L58 0"/></g>
+      <text x="232" y="94" font-family="Shantell Sans" font-size="22" fill="var(--mint)">$2,500</text>
+    </svg>
+    <button class="big" type="button" data-next>Begin</button>
   </section>
 
-  <section class="under">
-    <svg width="420" height="200" viewBox="0 0 420 200" role="img" aria-label="Diagram: the tools call MercuryClient, which uses the Mercury CLI today and Mercury's API client later" style="color:var(--mist)">
+  <section class="slide" aria-label="grokbot">
+    <h2>I run my day through grokbot, my AI assistant.</h2>
+    <svg width="300" height="170" viewBox="0 0 300 170" role="img" aria-label="A little robot with a chat bubble" class="wob" style="color:var(--mist)">
+      <g class="stroke"><rect x="20" y="60" width="90" height="80" rx="18"/><path d="M65 60V38"/><circle cx="65" cy="30" r="7"/>
+        <path d="M140 20h140a14 14 0 0 1 14 14v46a14 14 0 0 1-14 14H176l-22 20v-20h-14a14 14 0 0 1-14-14V34a14 14 0 0 1 14-14z"/></g>
+      <circle cx="48" cy="96" r="5" fill="var(--lav)"/><circle cx="82" cy="96" r="5" fill="var(--lav)"/>
+      <path d="M50 118q15 10 30 0" class="stroke" style="color:var(--lav)"/>
+      <text x="210" y="64" text-anchor="middle" font-family="Shantell Sans" font-size="16" fill="currentColor">on it, boss</text>
+    </svg>
+    <p class="say">So I asked it to top up my Wells&nbsp;Fargo account from Mercury.</p>
+  </section>
+
+  <section class="slide" aria-label="Read only">
+    <h2>Mercury's MCP could only read.</h2>
+    <p class="say">grokbot could see every balance. It couldn't move a dollar, add a note, or attach a receipt.</p>
+  </section>
+
+  <section class="slide" aria-label="The CLI">
+    <h2>So grokbot had to use the Mercury CLI.</h2>
+    <svg width="340" height="215" viewBox="0 0 300 190" role="img" aria-label="A laptop terminal running mercury payments create" class="wob" style="color:var(--mist)">
+      <g class="stroke"><rect x="30" y="10" width="240" height="140" rx="12"/><path d="M0 166h300l-20 20H20z"/></g>
+      <text x="50" y="50" font-family="Shantell Sans" font-size="15" fill="currentColor">$ mercury payments</text>
+      <text x="66" y="74" font-family="Shantell Sans" font-size="15" fill="currentColor">create --amount 2500</text>
+      <text x="50" y="114" font-family="Shantell Sans" font-size="15" fill="var(--rose)">Proceed? [Y/n] ▌</text>
+    </svg>
+  </section>
+
+  <section class="slide" aria-label="The IP allowlist">
+    <h2>But the API key only works from approved IP addresses.</h2>
+    <svg width="320" height="200" viewBox="0 0 320 200" role="img" aria-label="A MacBook that is always on, with a padlock and a power cord" class="wob" style="color:var(--mist)">
+      <g class="stroke"><rect x="60" y="20" width="200" height="120" rx="12"/><path d="M30 156h260l-18 18H48z"/>
+        <path d="M290 165c20 0 24 20 10 26" /><rect x="138" y="58" width="44" height="38" rx="7"/><path d="M146 58v-10a14 14 0 0 1 28 0v10"/></g>
+      <text x="160" y="124" text-anchor="middle" font-family="Shantell Sans" font-size="14" fill="var(--mint)">always on</text>
+    </svg>
+    <p class="say">So I kept a MacBook running all the time, just so grokbot could reach it.</p>
+  </section>
+
+  <section class="slide" aria-label="No one checking">
+    <h2>And nothing made grokbot ask me first.</h2>
+    <p class="say">A write key, a terminal, and a robot that can type <span class="hand">y</span>.</p>
+  </section>
+
+  <section class="slide" aria-label="The idea">
+    <h2>What I wanted: grokbot suggests, I say&nbsp;yes.</h2>
+    <p class="say">So I built that. Here's how it goes.</p>
+  </section>
+
+  <section class="slide" aria-label="Suggest">
+    <h2>First, it suggests.</h2>
+    <div data-card="plain"></div>
+    <p class="say">Nothing has moved yet. You can see your balance after.</p>
+  </section>
+
+  <section class="slide" aria-label="Approve" data-gate>
+    <h2>Then you approve.</h2>
+    <div data-card="ask"></div>
+    <p class="say">Type the code on the card. Only you see this box.</p>
+  </section>
+
+  <section class="slide" aria-label="Sealed">
+    <h2>Your yes is sealed to this exact transfer.</h2>
+    <div data-card="sealed"></div>
+    <p class="say">And it works only once.</p>
+  </section>
+
+  <section class="slide" aria-label="Try to change it">
+    <h2>Try to change it.</h2>
+    <div data-card="tamper"></div>
+    <button class="ghost" type="button" id="tamper">Add 1¢</button>
+  </section>
+
+  <section class="slide" aria-label="Try to reuse it">
+    <h2>Try to use it again.</h2>
+    <div data-card="again"></div>
+    <button class="ghost" type="button" id="again">Approve again</button>
+  </section>
+
+  <section class="slide" aria-label="No more MacBook">
+    <h2>And the always-on MacBook can retire.</h2>
+    <p class="say">By default this only creates approval requests. Mercury's keys for that don't need an IP allowlist.</p>
+  </section>
+
+  <section class="slide" aria-label="Mercury approves last">
+    <h2>Last, Mercury asks you in its app.</h2>
+    <svg width="200" height="230" viewBox="0 0 200 230" role="img" aria-label="A phone showing an approval request for $2,500 with approve and decline" class="wob" style="color:var(--mist)">
+      <g class="stroke"><rect x="30" y="6" width="140" height="218" rx="22"/><path d="M82 22h36"/>
+        <rect x="52" y="140" width="96" height="30" rx="15" style="color:var(--mint)"/><rect x="52" y="180" width="96" height="26" rx="13" style="opacity:.5"/></g>
+      <text x="100" y="66" text-anchor="middle" font-family="Shantell Sans" font-size="14" fill="currentColor">approval request</text>
+      <text x="100" y="104" text-anchor="middle" font-family="Newsreader" font-size="28" fill="var(--paper)">$2,500</text>
+      <text x="100" y="160" text-anchor="middle" font-family="Shantell Sans" font-size="13" fill="var(--mint)">approve</text>
+      <text x="100" y="198" text-anchor="middle" font-family="Shantell Sans" font-size="12" fill="currentColor" opacity=".7">decline</text>
+    </svg>
+    <p class="say">Mercury's MCP has since learned to send requests like this too. This adds the preview and your code before it.</p>
+  </section>
+
+  <section class="slide" aria-label="Under the hood">
+    <h2>Under the hood, one small plug.</h2>
+    <svg width="420" height="200" viewBox="0 0 420 200" role="img" aria-label="Diagram: the tools call MercuryClient, which uses the Mercury CLI today and Mercury's API later" style="color:var(--mist)">
       <g class="wob">
         <rect x="90" y="6" width="240" height="48" rx="12" class="stroke"/>
         <rect x="110" y="84" width="200" height="48" rx="24" class="stroke" style="color:var(--lav)"/>
         <path d="M210 54v26M150 132l-60 40M270 132l60 40" class="stroke"/>
       </g>
-      <text x="210" y="36" text-anchor="middle" font-family="Shantell Sans" font-size="17" fill="currentColor">propose + approve tools</text>
+      <text x="210" y="36" text-anchor="middle" font-family="Shantell Sans" font-size="17" fill="currentColor">suggest + approve tools</text>
       <text x="210" y="114" text-anchor="middle" font-family="Shantell Sans" font-size="17" font-weight="600" fill="var(--lav)">MercuryClient</text>
-      <text x="20" y="194" font-family="Shantell Sans" font-size="16" fill="currentColor" opacity=".8">mercury CLI, today</text>
-      <text x="262" y="194" font-family="Shantell Sans" font-size="16" fill="var(--mint)">Mercury API client</text>
+      <text x="20" y="194" font-family="Shantell Sans" font-size="16" fill="currentColor" opacity=".8">Mercury CLI, today</text>
+      <text x="262" y="194" font-family="Shantell Sans" font-size="16" fill="var(--mint)">Mercury's API, later</text>
     </svg>
-    <div>
-      <h2>Moving it into Mercury's MCP</h2>
-      <p>The tools only talk to one small interface. Today the Mercury CLI sits behind it. Mercury can plug in its own API client and keep the tools, the cards, and the codes.</p>
-    </div>
+    <p class="say">Today it drives the Mercury CLI. Mercury could plug in its own API and keep everything else.</p>
   </section>
 
-  <p class="foot">Unofficial. Not affiliated with or endorsed by Mercury. December 2026.</p>
+  <section class="slide" aria-label="The end">
+    <h2>That's the whole idea.</h2>
+    <p class="say">grokbot suggests. You approve. It runs once.</p>
+    <p class="say hand" style="font-size:18px">
+      <a href="https://github.com/matsilva/mercury-mcp">See the code</a> &nbsp;or&nbsp; <a href="https://x.com/matsilva">say hi to Mat</a>
+    </p>
+    <button class="ghost" type="button" data-goto="0">Start over</button>
+    <p class="hand" style="font-size:14px;opacity:.5">Unofficial. Not affiliated with or endorsed by Mercury.</p>
+  </section>
+
 </main>
+
+<nav class="bar" aria-label="Slides">
+  <button class="ghost" type="button" id="prev">Back</button>
+  <div class="dots" id="dots"></div>
+  <span class="count hand" id="count" aria-hidden="true"></span>
+  <button type="button" id="next">Next</button>
+</nav>
 
 <script>
   // A browser-sized model of the server's approval check (src/proposals/*).
-  // The code is cut from a SHA-256 of the proposal, so any change gives a new code.
-  const base = { action: "move_money", from: "acc_ops", to: "rcp_wf", method: "ach", cents: 250000, id: "6f1c…" };
+  // The code comes from a SHA-256 of the proposal, so any change gives a new code.
+  const proposal = { action: "move_money", from: "acc_ops", to: "rcp_wf", method: "ach", cents: 250000 };
   const startCents = 1824012;
-  const $ = (id) => document.getElementById(id);
-  const stage = $("stage");
-  let proposal;
-
-  const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
+  const usd = (c) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
   async function codeFor(p) {
     const bytes = new TextEncoder().encode(JSON.stringify(p));
     const hex = crypto.subtle
       ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("")
-      : (p.cents === 250000 ? "3b7e5e86" : "a41c09d2");
-    return (hex.slice(0, 4) + "-" + hex.slice(4, 8)).toUpperCase();
+      : p.cents === 250000
+        ? "d1fa9d74"
+        : "848259b6";
+    return `${hex.slice(0, 4)}-${hex.slice(4, 8)}`.toUpperCase();
   }
-  async function render() {
-    $("amt").textContent = usd(proposal.cents);
-    $("after").textContent = usd(startCents - proposal.cents);
-    $("code").textContent = await codeFor(proposal);
-  }
-  function step(n) {
-    for (const li of document.querySelectorAll(".steps li")) li.classList.toggle("on", Number(li.dataset.step) <= n);
-  }
-  function say(text, kind) { $("status").textContent = text; $("status").className = "status " + (kind || ""); }
-  function setState(s) { stage.classList.remove("approved", "broken", "spent", "shake"); if (s) stage.classList.add(s); }
-  function shake() { void stage.offsetWidth; stage.classList.add("shake"); }
 
-  async function reset() {
-    proposal = { ...base };
-    await render();
-    setState(null); step(1); say("");
-    $("typed").value = ""; $("typed").disabled = false; $("approve").disabled = true;
+  const slides = [...document.querySelectorAll(".slide")];
+  const $ = (id) => document.getElementById(id);
+  let at = 0;
+  let approved = false;
+  let code = "";
+
+  function card(kind, cents, cardCode) {
+    const seal =
+      kind === "sealed" || kind === "again"
+        ? `<svg class="seal" viewBox="0 0 190 190" aria-hidden="true">
+          <path class="wob" fill="url(#wax)" d="M95 8c18 4 22 16 38 18s28 14 30 30-8 24-2 40 12 30-2 44-26 6-40 18-22 24-40 20-20-18-36-24-30-10-32-28 12-26 8-42-14-30 0-42 30-2 44-12S78 4 95 8z"/>
+          <circle cx="95" cy="95" r="62" fill="none" stroke="#efeaff" stroke-opacity=".55" stroke-width="2"/>
+          <text font-family="Shantell Sans" font-size="12" fill="#f6f3ff" letter-spacing="1.5"><textPath href="#ring">approved ✳ this transfer ✳ one time ✳</textPath></text>
+          <text x="95" y="102" text-anchor="middle" font-family="Shantell Sans" font-weight="600" font-size="17" fill="#fff">${code}</text></svg>`
+        : "";
+    const ask =
+      kind === "ask"
+        ? `<form class="ask" id="ask"><label for="typed">Type the code to approve</label>
+          <div class="field"><input id="typed" autocomplete="off" spellcheck="false" maxlength="9" placeholder="XXXX-XXXX">
+          <button id="approve" type="submit" disabled>Approve</button></div></form>`
+        : "";
+    return `<div class="card">
+      <div class="kicker">suggested payment</div>
+      <div class="amt">${usd(cents)}</div>
+      <div class="row"><span>From</span><span>Ops Checking ••4410</span></div>
+      <div class="row"><span>To</span><span>Wells Fargo ••4821</span></div>
+      <hr>
+      <div class="row ${kind === "plain" ? "hl" : ""}"><span>Balance after</span><span class="num">${usd(startCents - cents)}</span></div>
+      <div class="row"><span>Code</span><span class="code">${cardCode}</span></div>
+      ${ask}<p class="note" role="status" aria-live="polite"></p>${seal}</div>`;
   }
-  $("typed").addEventListener("input", (e) => {
-    $("approve").disabled = e.target.value.trim().length < 9;
-    if ($("typed").value.trim()) step(2);
-  });
-  $("ask").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const want = await codeFor(proposal);
-    if ($("typed").value.trim().toUpperCase() !== want) { say("That code doesn't match this card. Nothing was sent.", "no"); shake(); return; }
-    $("sealcode").textContent = want;
-    $("typed").disabled = true; $("approve").disabled = true;
-    setState("approved"); step(3);
-    say("Approved and sent. Mercury now asks for its own approval in the app.", "ok");
-  });
+
+  function bump(el) {
+    el.classList.remove("shake");
+    void el.offsetWidth;
+    el.classList.add("shake");
+  }
+  function say(wrap, text, kind) {
+    const note = wrap.querySelector(".note");
+    note.textContent = text;
+    note.className = `note ${kind}`;
+  }
+
+  function fill() {
+    for (const el of document.querySelectorAll("[data-card]")) el.innerHTML = card(el.dataset.card, proposal.cents, code);
+    const form = $("ask");
+    const typed = $("typed");
+    typed.addEventListener("input", () => {
+      $("approve").disabled = typed.value.trim().length < 9;
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const wrap = form.closest(".card");
+      if (typed.value.trim().toUpperCase() !== code) {
+        say(wrap, "That code doesn't match the card.", "no");
+        bump(wrap);
+        return;
+      }
+      approved = true;
+      say(wrap, "Approved.", "ok");
+      typed.disabled = true;
+      $("approve").disabled = true;
+      sync();
+      setTimeout(() => go(at + 1), 700);
+    });
+  }
+
   $("tamper").addEventListener("click", async () => {
-    proposal = { ...proposal, cents: proposal.cents + 1 };
-    await render();
-    setState("broken"); shake();
-    say("Refused. The amount changed after you approved it, so the code no longer matches.", "no");
+    const wrap = document.querySelector('[data-card="tamper"]');
+    const changed = { ...proposal, cents: proposal.cents + 1 };
+    wrap.innerHTML = card("tamper", changed.cents, await codeFor(changed));
+    say(wrap, "Refused. The amount changed, so your approval no longer fits.", "no");
+    bump(wrap.querySelector(".card"));
+    $("tamper").disabled = true;
   });
   $("again").addEventListener("click", () => {
-    setState("spent"); shake();
-    say("Refused. That approval was already used once.", "no");
+    const wrap = document.querySelector('[data-card="again"]');
+    say(wrap, "Refused. That approval was already used.", "no");
+    bump(wrap.querySelector(".card"));
+    $("again").disabled = true;
   });
-  $("reset").addEventListener("click", reset);
 
-  reset().then(async () => {
-    if (new URLSearchParams(location.search).get("state") === "approved") {
-      $("typed").value = await codeFor(proposal);
-      $("ask").requestSubmit();
+  // navigation
+  const dots = $("dots");
+  slides.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", `Slide ${i + 1}: ${s.getAttribute("aria-label")}`);
+    b.addEventListener("click", () => go(i));
+    dots.append(b);
+  });
+  const locked = (i) => slides[i]?.hasAttribute("data-gate") && !approved;
+
+  function go(target) {
+    let i = Math.max(0, Math.min(slides.length - 1, target));
+    for (let k = 0; k < i; k++) {
+      if (locked(k)) {
+        i = k; // the approval slide can't be skipped
+        break;
+      }
     }
+    if (i === 0 && at === slides.length - 1) reset();
+    at = i;
+    slides.forEach((s, k) => {
+      s.classList.toggle("here", k === i);
+      s.classList.toggle("gone", k < i);
+      s.inert = k !== i;
+    });
+    history.replaceState(null, "", `#${i + 1}`);
+    sync();
+    if (locked(i)) setTimeout(() => $("typed")?.focus(), 350);
+  }
+  function sync() {
+    for (const [k, d] of [...dots.children].entries()) {
+      if (k === at) d.setAttribute("aria-current", "step");
+      else d.removeAttribute("aria-current");
+    }
+    $("count").textContent = `${at + 1} / ${slides.length}`;
+    $("prev").disabled = at === 0;
+    $("next").disabled = at === slides.length - 1 || locked(at);
+    $("next").textContent = locked(at) ? "Approve first" : "Next";
+  }
+  function reset() {
+    approved = false;
+    fill();
+    $("tamper").disabled = false;
+    $("again").disabled = false;
+  }
+
+  $("prev").addEventListener("click", () => go(at - 1));
+  $("next").addEventListener("click", () => go(at + 1));
+  for (const b of document.querySelectorAll("[data-next]")) b.addEventListener("click", () => go(at + 1));
+  for (const b of document.querySelectorAll("[data-goto]")) b.addEventListener("click", () => go(Number(b.dataset.goto)));
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") go(at + 1);
+    if (e.key === "ArrowLeft" || e.key === "PageUp") go(at - 1);
+  });
+
+  codeFor(proposal).then((c) => {
+    code = c;
+    reset();
+    const start = Number(location.hash.slice(1)) - 1;
+    if (start > 0) approved = true; // deep links (used for screenshots) skip the gate
+    go(Number.isFinite(start) && start > 0 ? start : 0);
   });
 </script>
 </body>

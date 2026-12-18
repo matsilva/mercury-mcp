@@ -1,19 +1,23 @@
 # Ask your assistant to move money. Approve it yourself.
 
-<a href="https://matsilva.github.io/mercury-mcp/zine/"><img src="docs/zine/zine.png" width="900" alt="One-page zine: The Wells Fargo top-up. The assistant proposes a $2,500 payment card with the balance after, you type the approval code, and the approval works once for that exact transfer."></a>
+<a href="https://matsilva.github.io/mercury-mcp/zine/"><img src="docs/zine/zine.png" width="900" alt="Cover of the zine The Wells Fargo top-up: a paper plane carries $2,500 from one bank to another."></a>
 
-<sub>✨ [Play with the zine](https://matsilva.github.io/mercury-mcp/zine/): approve the card, then try to break it.</sub>
+<sub>✨ [Click through the zine](https://matsilva.github.io/mercury-mcp/zine/), one slide at a time. You get to approve the transfer, then try to break it.</sub>
 
-I bank with Mercury. One day I wanted to top up my Wells Fargo account, and my AI assistant could see every balance but couldn't help me move a dollar. So I opened a terminal on the one MacBook my API token was allowed to run from, and typed `y` at a scary prompt.
+I run my day through grokbot, my AI assistant. When I asked it to top up my Wells Fargo account from Mercury, it hit three walls:
 
-This project is the version I wanted: an MCP server where the assistant **proposes**, I **approve**, and the money moves **once**.
+1. **Mercury's MCP could only read.** grokbot could see every balance, but couldn't move money, add a note, or attach a receipt.
+2. **So grokbot had to use the Mercury CLI,** with a write-scoped API key.
+3. **That key only works from allowlisted IP addresses.** So I kept a MacBook running all the time, just so grokbot could reach it. And nothing made grokbot ask me before it typed `y`.
+
+This project is the version I wanted: grokbot **suggests**, I **approve**, and the money moves **once**. By default it only creates Mercury approval requests, and Mercury's keys for those don't need an IP allowlist, so the always-on MacBook can retire.
 
 ## What it feels like
 
 ```
 you        Top up my Wells Fargo with $2,500 from Mercury.
 
-assistant  Here's the plan. Nothing has moved yet.
+grokbot    Here's the plan. Nothing has moved yet.
 
              $2,500.00   Ops Checking ••4410  →  Wells Fargo ••4821
              Ops balance after   $18,240.12 → $15,740.12
@@ -23,13 +27,13 @@ assistant  Here's the plan. Nothing has moved yet.
 you        │ type 2533-BFEF to approve:  2533-BFEF  ✓   │
            └────────────────────────────────────────────┘
 
-assistant  Sent. Mercury will ask you to approve it in the app.
+grokbot    Sent. Mercury will ask you to approve it in the app.
 ```
 
 ## Three promises
 
 1. **You see the result first.** Every write starts as a card with the amount, both accounts, and your balance after.
-2. **Only you can approve.** The approval box goes to you. The assistant has no tool that approves.
+2. **Only you can approve.** The approval box goes to you. grokbot has no tool that approves.
 3. **Your approval works once, for that exact transfer.** Change a cent and it's refused. Use it twice and it's refused.
 
 And the boring-but-vital parts: API tokens come only from your keychain or environment, and never show up in logs or chat. Account numbers show only their last 4 digits.
