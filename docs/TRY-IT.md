@@ -1,4 +1,4 @@
-# Try it
+# 🥨 Try it
 
 Everything here uses a pretend Mercury. No account, no API keys, no real money.
 
@@ -66,4 +66,4 @@ Want proof it holds up? `pnpm check` runs lint, types, and 80 tests.
 
 ---
 
-🥨 **One more?** [How it works](HOW-IT-WORKS.md): follow one transfer from suggestion to Mercury.
+🍪 **One more?** [How it works](HOW-IT-WORKS.md): follow one transfer from suggestion to Mercury.

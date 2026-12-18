@@ -1,4 +1,4 @@
-# Why this is a proof of concept
+# 🍫 Why this is a proof of concept
 
 It works end to end against a pretend Mercury. But today's technical constraints keep it from being something you'd point at real money:
 
@@ -13,4 +13,4 @@ Most of these go away if this lives inside Mercury: [For the Mercury team](UPGRA
 
 ---
 
-🍫 That was the last one. [Back to the start](../README.md).
+🍽️ That was the last one. [Back to the start](../README.md).

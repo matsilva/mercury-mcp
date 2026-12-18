@@ -1,4 +1,4 @@
-# Upgrade path: from CLI wrapper to Mercury's core MCP and Command
+# 🥐 Upgrade path: from CLI wrapper to Mercury's core MCP and Command
 
 Mercury's MCP has since gained write tools that send transfers to the Mercury app for approval ([docs](https://docs.mercury.com/docs/supported-tools-on-mercury-mcp), December 2026). That's the right foundation. This adds the step before it: the preview card and an approval tied to one exact transfer. By default, an approved card becomes a regular Mercury approval request.
 
@@ -120,4 +120,4 @@ transition :: ProposalState -> ProposalState -> Maybe ProposalState
 
 ---
 
-🥐 **One more?** [Use it with real Mercury](SETUP.md): API keys, dry runs, and settings.
+🌮 **One more?** [Use it with real Mercury](SETUP.md): API keys, dry runs, and settings.

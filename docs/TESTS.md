@@ -1,4 +1,4 @@
-# What the tests prove
+# 🍩 What the tests prove
 
 `pnpm test` runs 80 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](../test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
 
@@ -33,4 +33,4 @@ I also mutation-checked the suite: removing any one of 20 protections makes at l
 
 ---
 
-🍩 **One more?** [For the Mercury team](UPGRADE.md): how this plugs into your MCP.
+🥐 **One more?** [For the Mercury team](UPGRADE.md): how this plugs into your MCP.

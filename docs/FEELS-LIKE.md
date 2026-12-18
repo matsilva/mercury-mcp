@@ -1,4 +1,4 @@
-# What it feels like
+# 🍿 What it feels like
 
 ```
 you        Top up my Wells Fargo with $2,500 from Mercury.
@@ -26,4 +26,4 @@ And the boring-but-vital parts: API tokens come only from your keychain or envir
 
 ---
 
-🍿 **One more?** [Try it with your agent](TRY-IT.md): two minutes, pretend Mercury, no real money.
+🥨 **One more?** [Try it with your agent](TRY-IT.md): two minutes, pretend Mercury, no real money.

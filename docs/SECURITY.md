@@ -1,4 +1,4 @@
-# Security model
+# 🧁 Security model
 
 The goal: an AI assistant may _suggest_ any write, but only the account holder can _authorize_ one. Each authorization covers one specific, unchanged write, once, against current balances. Credentials never become something the model, a log, or another local user can see.
 
@@ -64,4 +64,4 @@ Omit the write token entirely and you get a read-only server: the write tools ar
 
 ---
 
-🧁 **One more?** [80 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.
+🍩 **One more?** [80 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.
