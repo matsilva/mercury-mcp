@@ -361,7 +361,8 @@ export class ProposalService {
         r.result = await client.moveMoney(a.movement, a.mode, r.proposal.id);
         store.transition(r, "executed");
         if (r.result.status === "dry_run") {
-          return "DRY RUN: approved, and the exact Mercury CLI command was logged, but nothing was sent to Mercury.";
+          const cmd = r.result.command ? ` It would have run: ${r.result.command}` : "";
+          return `DRY RUN: approved, but nothing was sent to Mercury.${cmd}`;
         }
         return r.result.status === "pending_mercury_approval"
           ? `Mercury approval request created (${r.result.reference ?? "no reference"}). No money has moved yet: an eligible approver must approve it in the Mercury app.`

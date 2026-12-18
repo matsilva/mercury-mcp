@@ -178,7 +178,9 @@ describe("command contract (what would run against the real CLI)", () => {
       onCommand: (argv) => seen.push([...argv]),
     });
     const res = await c.moveMoney(internal, "direct", key);
-    expect(res).toEqual({ status: "dry_run", reference: null });
+    expect(res).toMatchObject({ status: "dry_run", reference: null });
+    expect(res.command).toMatch(/^mercury /);
+    expect(res.command).not.toContain("secret-token");
     expect(seen[0]?.slice(1, 3)).toEqual(["payments", "transfer"]);
     expect(() => calls()).toThrow(); // stub log never created
   });

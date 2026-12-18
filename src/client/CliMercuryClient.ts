@@ -111,7 +111,8 @@ export class CliMercuryClient implements MercuryClient {
     if (this.#o.confirmFlag) argv.push(this.#o.confirmFlag);
     const out = await this.#write(argv);
     const obj = (out[0] ?? {}) as Record<string, unknown>;
-    if (this.#o.dryRun) return { status: "dry_run", reference: null };
+    if (this.#o.dryRun)
+      return { status: "dry_run", reference: null, command: this.dryRunLog.at(-1)?.join(" ") };
     const reference =
       optStr(obj.requestId) ??
       optStr(obj.id) ??

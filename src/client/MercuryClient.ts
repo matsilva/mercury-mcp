@@ -98,6 +98,8 @@ export type MoneyMovement =
 export interface MovementResult {
   /** dry_run: nothing was sent to Mercury. */
   status: "executed" | "pending_mercury_approval" | "dry_run";
+  /** dry_run only: the exact CLI command that would have run. Never contains a token. */
+  command?: string;
   /** Mercury's id for the transaction or approval request. */
   reference: string | null;
 }
