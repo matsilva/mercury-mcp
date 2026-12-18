@@ -1,0 +1,32 @@
+# What the tests prove
+
+`pnpm test` runs 80 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](../test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
+
+- **Binding** ([approval-binding.test.ts](../test/approval-binding.test.ts)):
+  - A proposal edited after approval, or before execute, is refused.
+  - An approval can't be used on another proposal, replayed, edited, forged with another key, or used after expiry.
+  - Concurrent executes produce one write.
+- **Flow** ([proposal-flow.test.ts](../test/proposal-flow.test.ts)):
+  - The card content is complete.
+  - Decline or a wrong code executes nothing.
+  - With no approval channel, writes fail closed.
+  - Money always needs a human, even with metadata approval off.
+  - Balance drift is caught before and during approval.
+  - Expiry and cancellation hold, and retries reuse the idempotency key.
+  - Receipt fingerprinting and path rules hold.
+- **Secrets** ([secrets.test.ts](../test/secrets.test.ts), [cli-client.test.ts](../test/cli-client.test.ts)):
+  - A token never appears in argv, never comes from the parent environment, and never shows in `String`, JSON, or `inspect`.
+  - Reads use the read token and writes the write token.
+  - A CLI that prints the token and an account number on stderr leaks neither.
+  - Full numbers stop at the client boundary.
+- **MCP surface** ([mcp-e2e.test.ts](../test/mcp-e2e.test.ts)):
+  - No approve tool exists, and `execute_proposal` takes only the id.
+  - Only read tools exist without a write token.
+  - The top-up works end to end over the real SDK.
+  - A sweep of every tool's output, with a leaky fake client and a leaky error, finds no token and no unmasked number.
+- **Loopback page** ([loopback.test.ts](../test/loopback.test.ts)):
+  - The URL never appears in tool output.
+  - Approving requires POST plus the typed code.
+  - Cross-origin, DNS-rebinding (`Host`), and guessed-token requests are rejected.
+
+I also mutation-checked the suite: removing any one of 20 protections makes at least one test fail. The one exception is the explicit double-execute guard, which the state machine's transition table also enforces.

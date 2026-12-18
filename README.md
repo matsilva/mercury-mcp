@@ -1,189 +1,66 @@
-# mercury-mcp-approvals
-
-**Propose → preview → human approves that exact proposal → execute once.**
-An MCP server that gives an AI assistant approval-gated _writes_ to Mercury: transfers, payments, transaction notes and categories, and receipts. It drives the official [Mercury CLI](https://github.com/MercuryTechnologies/mercury-cli) through a single swappable client interface, so Mercury's core MCP could adopt the same tools on top of its own API client.
-
-> A proof of concept by a Mercury customer. It is unofficial and not affiliated with or endorsed by Mercury. The demo and tests never touch a real account.
+# Ask your assistant to move money. Approve it yourself.
 
 <a href="https://matsilva.github.io/mercury-mcp/zine/"><img src="docs/zine/zine.png" width="900" alt="One-page zine: The Wells Fargo top-up. The assistant proposes a $2,500 payment card with the balance after, you type the approval code, and the approval works once for that exact transfer."></a>
 
-<sub>A one-page zine. [Open the interactive version](https://matsilva.github.io/mercury-mcp/zine/) to approve the card, then try to break it. Source: [docs/zine/index.html](docs/zine/index.html).</sub>
+<sub>✨ [Play with the zine](https://matsilva.github.io/mercury-mcp/zine/): approve the card, then try to break it.</sub>
 
----
+I bank with Mercury. One day I wanted to top up my Wells Fargo account, and my AI assistant could see every balance but couldn't help me move a dollar. So I opened a terminal on the one MacBook my API token was allowed to run from, and typed `y` at a scary prompt.
 
-## The problem I ran into
+This project is the version I wanted: an MCP server where the assistant **proposes**, I **approve**, and the money moves **once**.
 
-I bank with Mercury and also have a checking account at Wells Fargo. When I wanted to top it up from Mercury, my AI assistant could read every balance through the Mercury MCP I had connected, but it couldn't do anything. That MCP was read-only for me. It couldn't stage a transfer, categorize a transaction, add a note, or attach a receipt.
+## What it feels like
 
-So I did it by hand: the Mercury CLI, a write-scoped API token, and Mercury's required IP allowlist, which meant running it from the one MacBook the token was allowlisted to. No step said "here's what will happen, and here's your balance afterwards". There was just a `Proceed? [Y/n]` in a terminal. My assistant had no safe way to _propose_ the transfer and let me _approve_ it.
+```
+you        Top up my Wells Fargo with $2,500 from Mercury.
 
-## What Mercury has shipped since
+assistant  Here's the plan. Nothing has moved yet.
 
-Mercury's MCP docs ([supported tools](https://docs.mercury.com/docs/supported-tools-on-mercury-mcp), updated December 2026) now list write tools:
+             $2,500.00   Ops Checking ••4410  →  Wells Fargo ••4821
+             Ops balance after   $18,240.12 → $15,740.12
+             Approval code       2533-BFEF
 
-- `requestSendMoney` and `requestTransferMoney`
-- `updateTransaction` for notes and categories
-- receipt and attachment tools
+           ┌ approval box, shown only to you ───────────┐
+you        │ type 2533-BFEF to approve:  2533-BFEF  ✓   │
+           └────────────────────────────────────────────┘
 
-Money still moves only after an eligible person approves the request in the Mercury app. I think that's the right foundation, and this project builds on it rather than around it. In its default mode, an approved proposal here becomes exactly that kind of Mercury approval request.
+assistant  Sent. Mercury will ask you to approve it in the app.
+```
 
-## What this adds: the last mile, inside the conversation
+## Three promises
 
-|                                   |                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A preview before the yes**      | Every write starts as a proposal card: amount, masked source and destination, method, and **each account's balance before → after**. Nothing happens at Mercury yet.                                                                                                                                                                                                                                |
-| **Approval the model can't give** | `execute_proposal` asks the _user_ through [MCP elicitation](https://modelcontextprotocol.io/specification/draft/client/elicitation), a dialog the client renders and only the human can answer. They type a short code derived from the proposal's hash. No tool approves. Clients without elicitation get a one-time `127.0.0.1` page opened in the browser, and its URL never reaches the model. |
-| **Bound to the exact proposal**   | Proposals are immutable and canonically hashed (SHA-256). The approval is an HMAC over `(proposal id, digest, nonce, expiry)`. Changing a cent, the payee, the mode, or the expiry gives a different digest, and execution is refused.                                                                                                                                                              |
-| **Single-use, short-lived**       | The approval's nonce is burned synchronously before execution, so two concurrent `execute` calls produce one write. Approvals expire in 2 minutes and proposals in 15.                                                                                                                                                                                                                              |
-| **Fresh numbers**                 | Balances are re-read before the user is asked and again after they approve. If anything moved, the proposal is cancelled and the user approves current numbers.                                                                                                                                                                                                                                     |
-| **Idempotent retries**            | The proposal id is the Mercury `idempotencyKey`. A failed execution can be retried, but only with a fresh approval, and Mercury dedupes it.                                                                                                                                                                                                                                                         |
-| **Secrets and numbers stay put**  | Tokens come only from env vars or the OS keychain and reach the CLI only through the child's environment, never argv. They are never logged or returned. Account, routing, and card numbers are cut to the last 4 digits at the client boundary and scrubbed again on the way out.                                                                                                                  |
+1. **You see the result first.** Every write starts as a card with the amount, both accounts, and your balance after.
+2. **Only you can approve.** The approval box goes to you. The assistant has no tool that approves.
+3. **Your approval works once, for that exact transfer.** Change a cent and it's refused. Use it twice and it's refused.
 
-## Try it (no Mercury account needed)
+And the boring-but-vital parts: API tokens come only from your keychain or environment, and never show up in logs or chat. Account numbers show only their last 4 digits.
+
+## Try it in a minute
+
+No Mercury account needed. Nothing real is touched.
 
 ```bash
 pnpm install
-pnpm demo     # narrated run over real MCP, against an in-memory fake Mercury
-pnpm check    # biome + tsc + 80 tests
+pnpm demo    # watch the whole story, against a pretend Mercury
+pnpm check   # lint, types, and 80 tests
 ```
 
-`pnpm demo` plays the whole story:
+## For the Mercury team
 
-- The Wells Fargo top-up as a card with resulting balances.
-- An approval dialog where the user types `3B7E-5E86`. The code varies per run.
-- A Mercury approval request is created, and a replay is refused.
-- A prompt-injection memo asking for $9,000 gets declined.
-- A stale-balance proposal is cancelled.
-- Finally, a ledger showing that exactly one request reached (fake) Mercury.
+Mercury's MCP has since gained write tools that send transfers to the Mercury app for approval ([docs](https://docs.mercury.com/docs/supported-tools-on-mercury-mcp), December 2026). That's the right foundation. This adds the step before it: the preview card and an approval tied to one exact transfer. By default, an approved card becomes a regular Mercury approval request.
 
-### Use it from an MCP client
+Today it drives the Mercury CLI, but every tool talks to one small interface, [`MercuryClient`](src/client/MercuryClient.ts). Plug in the API client your MCP already uses and the tools, cards, and approvals stay the same. [UPGRADE.md](docs/UPGRADE.md) walks through it.
 
-```bash
-# Fake Mercury: safe to play with
-claude mcp add mercury-approvals -e MERCURY_MCP_CLIENT=fake -- npx tsx /abs/path/to/src/index.ts
+## Read more
 
-# Real Mercury, dry run: reads are real; writes log the exact CLI command and send nothing
-claude mcp add mercury-approvals -e MERCURY_MCP_DRY_RUN=1 -- npx tsx /abs/path/to/src/index.ts
-
-# Real Mercury, request mode (default): writes become Mercury approval requests
-claude mcp add mercury-approvals -- npx tsx /abs/path/to/src/index.ts
-```
-
-Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury-cli) on `PATH` and tokens in your keychain or environment. See [docs/SECURITY.md → Creating and storing tokens](docs/SECURITY.md#creating-and-storing-tokens).
-
-| Env var                         | Default               |                                                                                                          |
-| ------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `MERCURY_MCP_CLIENT`            | `cli`                 | `fake` = in-memory Mercury                                                                               |
-| `MERCURY_MCP_EXEC`              | `request`             | `request` = Mercury approval request (no IP allowlist needed). `direct` = execute (IP-allowlisted token) |
-| `MERCURY_MCP_DRY_RUN`           | off                   | `1` = never spawn write commands                                                                         |
-| `MERCURY_MCP_ENVIRONMENT`       | `production`          | `sandbox` passes `--environment sandbox` to the CLI                                                      |
-| `MERCURY_MCP_MAX_TRANSFER`      | `25000`               | per-proposal ceiling, dollars                                                                            |
-| `MERCURY_MCP_PAYMENT_METHODS`   | `ach,realTimePayment` | allowed methods                                                                                          |
-| `MERCURY_MCP_METADATA_APPROVAL` | on                    | `off` lets note, category, and receipt edits skip the dialog. Money movement **always** asks             |
-| `MERCURY_MCP_RECEIPT_DIR`       | unset                 | receipts must live under this directory                                                                  |
-| `MERCURY_MCP_LOOPBACK_APPROVER` | on                    | `0` = fail closed on clients without elicitation                                                         |
-
-## Tools
-
-| Tool                                                    | Effect                                                                                                     |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `list_accounts`, `list_recipients`, `list_transactions` | Read only, masked. Third-party memo text is labeled `[untrusted]`.                                         |
-| `propose_transfer`                                      | Card for moving money to your own account or an **existing** recipient (no recipient creation, by design). |
-| `propose_transaction_update`                            | Card for a note and/or category change.                                                                    |
-| `propose_receipt_attachment`                            | Card for attaching a PDF or image. The file is fingerprinted, and a changed file is refused.               |
-| `execute_proposal`                                      | Takes **only** `proposal_id`. Asks the human, then executes that proposal once.                            |
-| `get_proposal`, `cancel_proposal`                       | Inspect, or kill for good.                                                                                 |
-
-```mermaid
-sequenceDiagram
-  participant M as Model
-  participant S as mercury-mcp-approvals
-  participant U as User (client UI)
-  participant C as MercuryClient (CLI today)
-  M->>S: propose_transfer(from, to, amount)
-  S->>C: listAccounts / listRecipients
-  S-->>M: card + proposal_id (digest d, code 3B7E-5E86)
-  M->>S: execute_proposal(proposal_id)
-  S->>C: re-read balances (drift check)
-  S->>U: elicitation: card + "type 3B7E-5E86"
-  U-->>S: accept, "3B7E-5E86"
-  S->>S: grant HMAC(id, d, nonce, exp) → consume (burn nonce)
-  S->>C: re-read balances (TOCTOU check)
-  S->>C: moveMoney(…, idempotencyKey = proposal_id)
-  S-->>M: pending_mercury_approval (no money moved yet)
-```
-
-## What the tests prove
-
-`pnpm test` runs 80 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
-
-- **Binding** ([approval-binding.test.ts](test/approval-binding.test.ts)):
-  - A proposal edited after approval, or before execute, is refused.
-  - An approval can't be used on another proposal, replayed, edited, forged with another key, or used after expiry.
-  - Concurrent executes produce one write.
-- **Flow** ([proposal-flow.test.ts](test/proposal-flow.test.ts)):
-  - The card content is complete.
-  - Decline or a wrong code executes nothing.
-  - With no approval channel, writes fail closed.
-  - Money always needs a human, even with metadata approval off.
-  - Balance drift is caught before and during approval.
-  - Expiry and cancellation hold, and retries reuse the idempotency key.
-  - Receipt fingerprinting and path rules hold.
-- **Secrets** ([secrets.test.ts](test/secrets.test.ts), [cli-client.test.ts](test/cli-client.test.ts)):
-  - A token never appears in argv, never comes from the parent environment, and never shows in `String`, JSON, or `inspect`.
-  - Reads use the read token and writes the write token.
-  - A CLI that prints the token and an account number on stderr leaks neither.
-  - Full numbers stop at the client boundary.
-- **MCP surface** ([mcp-e2e.test.ts](test/mcp-e2e.test.ts)):
-  - No approve tool exists, and `execute_proposal` takes only the id.
-  - Only read tools exist without a write token.
-  - The top-up works end to end over the real SDK.
-  - A sweep of every tool's output, with a leaky fake client and a leaky error, finds no token and no unmasked number.
-- **Loopback page** ([loopback.test.ts](test/loopback.test.ts)):
-  - The URL never appears in tool output.
-  - Approving requires POST plus the typed code.
-  - Cross-origin, DNS-rebinding (`Host`), and guessed-token requests are rejected.
-
-I also mutation-checked the suite: removing any one of 20 protections makes at least one test fail. The one exception is the explicit double-execute guard, which the state machine's transition table also enforces.
-
-## Folding this into Mercury's core MCP
-
-Every tool depends only on [`MercuryClient`](src/client/MercuryClient.ts), a small interface that returns domain objects with cents and last-4 digits only. Swapping `CliMercuryClient` for an adapter over the API client the core MCP already uses changes no tool, card, or approval code. [docs/UPGRADE.md](docs/UPGRADE.md) maps each method to the API endpoint and OAuth scope, and covers the rest of the path:
-
-- a durable proposal store
-- attaching the digest to Mercury's approval requests
-- the card as a Command UI component
-- a Haskell sketch of the state machine
-- eval ideas
-
-## Security
-
-See **[docs/SECURITY.md](docs/SECURITY.md)** for the threat model, token setup, and the residual risks I know of.
-
-## Layout
-
-```
-src/
-  client/MercuryClient.ts      the seam (interface + domain types)
-  client/CliMercuryClient.ts   Mercury CLI adapter (execFile, env-only token, dry run)
-  client/FakeMercuryClient.ts  in-memory Mercury for demo/tests
-  proposals/                   proposal + canonical digest, state machine, HMAC approvals
-  approvers/                   MCP elicitation approver, loopback page approver
-  security/                    Secret, credentials (env/keychain), redaction
-  service.ts                   propose / execute core (MCP-agnostic)
-  server.ts                    MCP tools (thin)
-demo/demo.ts                   narrated demo
-test/                          80 tests + stub CLI
-docs/                          SECURITY, UPGRADE, zine
-```
+- [Setup](docs/SETUP.md): connect it to Claude or another MCP client, settings, and the tool list
+- [How it works](docs/HOW-IT-WORKS.md): one transfer step by step, and the code layout
+- [Security](docs/SECURITY.md): threats, token setup, and what's still risky
+- [Tests](docs/TESTS.md): what the 80 tests prove
+- [Upgrade path](docs/UPGRADE.md): moving this into Mercury's MCP
 
 ## Honest limits
 
-- **Never run against a live Mercury account.** Command shapes and flags come from reading the CLI's source:
-  - `payments transfer`, `request-transfer request-transfer`, `payments create|request`, `transactions update`, `transactions:attachments attach`
-  - amounts in dollars, `MERCURY_API_KEY`, `--format`
-- **Two CLI details are unverified.** First, whether non-interactive money commands accept `--yes`; it's configurable through `MERCURY_MCP_CLI_CONFIRM_FLAG`. Second, the exact JSON shape of list output; the parser accepts arrays, wrapped arrays, and JSON Lines.
-- **State lives in memory, in one process.** A restart forgets proposals, which fails closed. Production needs a durable store (see UPGRADE).
-- **Elicitation support differs across MCP clients.** Without it, the loopback page is the fallback.
+- It hasn't run against a live Mercury account. The CLI commands come from reading its source, and two details are unverified (a `--yes` flag and the list output format).
+- Proposals live in memory, so a restart forgets them. That fails safe: nothing runs without a new approval.
 
-MIT licensed.
+<sub>An unofficial proof of concept by a Mercury customer. Not affiliated with or endorsed by Mercury. MIT licensed.</sub>
