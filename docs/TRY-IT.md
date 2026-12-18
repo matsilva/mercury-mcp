@@ -26,7 +26,13 @@ This runs the real server code in your terminal, with a script playing you. You'
 
 ## 2. Try it with your own agent (2 minutes)
 
-Add the server to any agent that speaks MCP. With Claude Code:
+**The easy way:** paste this to your agent.
+
+> Read AGENTS.md in https://github.com/matsilva/mercury-mcp and set it up so I can try it.
+
+It installs the server, shows you the demo, connects itself to a pretend Mercury, and hands over to you. Your agent needs to be able to run commands and add MCP servers. Some need a restart before the new tools show up.
+
+**By hand:** with Claude Code, run:
 
 ```bash
 claude mcp add mercury-approvals -e MERCURY_MCP_CLIENT=fake -- pnpm --silent --dir /path/to/mercury-mcp start
@@ -50,7 +56,9 @@ Then just ask:
 
 > Top up my Wells Fargo checking with $2,500 from Ops Checking.
 
-Your agent shows you a card with the balance after. Say yes, and an approval box asks you to type the code. If your agent can't show approval boxes, a one-time page opens in your browser instead.
+Your agent shows you a card with the balance after. Say yes, and an approval box asks you to type the code.
+
+If your agent can't show approval boxes, a one-time page opens in a browser instead, on the machine running the server. If your agent runs somewhere else, like a server you chat with from your phone, you can't reach that page. That's one of the reasons [this is still a proof of concept](LIMITS.md).
 
 Things to try next:
 
