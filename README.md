@@ -63,4 +63,4 @@ Today it drives the Mercury CLI, but every tool talks to one small interface, [`
 - It hasn't run against a live Mercury account. The CLI commands come from reading its source, and two details are unverified (a `--yes` flag and the list output format).
 - Proposals live in memory, so a restart forgets them. That fails safe: nothing runs without a new approval.
 
-<sub>An unofficial proof of concept by a Mercury customer. Not affiliated with or endorsed by Mercury. MIT licensed.</sub>
+<sub>An unofficial proof of concept by a Mercury customer ([Mat Silva](https://x.com/matsilva)). Not affiliated with or endorsed by Mercury. MIT licensed.</sub>
