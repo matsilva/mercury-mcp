@@ -13,4 +13,4 @@ Most of these go away if this lives inside Mercury: [For the Mercury team](UPGRA
 
 ---
 
-🍟 That was the last one. [Back to the start](../README.md).
+🍫 That was the last one. [Back to the start](../README.md).

@@ -33,4 +33,4 @@ I also mutation-checked the suite: removing any one of 20 protections makes at l
 
 ---
 
-🍟 **One more?** [For the Mercury team](UPGRADE.md): how this plugs into your MCP.
+🍩 **One more?** [For the Mercury team](UPGRADE.md): how this plugs into your MCP.

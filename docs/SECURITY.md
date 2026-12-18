@@ -64,4 +64,4 @@ Omit the write token entirely and you get a read-only server: the write tools ar
 
 ---
 
-🍟 **One more?** [80 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.
+🧁 **One more?** [80 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.

@@ -120,4 +120,4 @@ transition :: ProposalState -> ProposalState -> Maybe ProposalState
 
 ---
 
-🍟 **One more?** [Use it with real Mercury](SETUP.md): API keys, dry runs, and settings.
+🥐 **One more?** [Use it with real Mercury](SETUP.md): API keys, dry runs, and settings.

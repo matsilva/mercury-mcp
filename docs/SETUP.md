@@ -40,4 +40,4 @@ Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury
 
 ---
 
-🍟 **One more?** [Why this is a proof of concept](LIMITS.md): what stops it from running for real today.
+🌮 **One more?** [Why this is a proof of concept](LIMITS.md): what stops it from running for real today.
