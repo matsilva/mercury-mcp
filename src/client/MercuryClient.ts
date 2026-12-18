@@ -5,7 +5,7 @@ import type { Cents } from "../money.js";
  *
  * Every tool in this server talks to Mercury only through this interface. Today it is
  * implemented by `CliMercuryClient` (shells out to the official `mercury` CLI) and
- * `FakeMercuryClient` (in-memory, for demos and tests). Inside Mercury's core MCP it would be
+ * `FakeMercuryClient` (in-memory, for trying it out and tests). Inside Mercury's core MCP it would be
  * implemented by a thin adapter over the API client that MCP already uses — see docs/UPGRADE.md.
  *
  * Rules for implementations:

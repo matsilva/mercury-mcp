@@ -13,7 +13,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "tsx src/index.ts",
-    "demo": "tsx demo/demo.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",

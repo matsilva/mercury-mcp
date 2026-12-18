@@ -10,11 +10,7 @@ cd mercury-mcp
 pnpm install
 ```
 
-## 2. Show the scripted demo
-
-Run `pnpm demo`. It runs the real server against a pretend Mercury, with a script playing the user. Don't paste the whole output. Summarize it in a few short lines: the card, the approval, the refused replay, the memo trap, and the stale balance.
-
-## 3. Connect yourself to the server
+## 2. Connect yourself to the server
 
 Add this as an MCP server over stdio, however your client does that. Use the absolute path to the clone:
 
@@ -26,9 +22,9 @@ For example, in Claude Code: `claude mcp add mercury-approvals -e MERCURY_MCP_CL
 
 If you need a restart or reload to see new tools, tell your user. You're connected when you have `list_accounts`, `propose_transfer`, and `execute_proposal`.
 
-If you can't add MCP servers, stop after step 2 and tell your user that.
+If you can't add MCP servers, stop and tell your user that.
 
-## 4. Hand over to your user
+## 3. Hand over to your user
 
 Tell them to ask you:
 

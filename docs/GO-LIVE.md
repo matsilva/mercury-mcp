@@ -33,7 +33,7 @@ No commands. Answer:
 
 ## Stage 1: Pretend Mercury
 
-Follow [AGENTS.md](../AGENTS.md) steps 1 to 4. Then have your user ask: "Top up my Wells Fargo checking with $2,500 from Ops Checking."
+Follow [AGENTS.md](../AGENTS.md) steps 1 to 3. Then have your user ask: "Top up my Wells Fargo checking with $2,500 from Ops Checking."
 
 Answers:
 

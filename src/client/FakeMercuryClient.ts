@@ -15,7 +15,7 @@ import {
 } from "./MercuryClient.js";
 
 /**
- * In-memory Mercury for demos and tests. Moves no real money. Honors idempotency keys the
+ * In-memory Mercury for trying it out and tests. Moves no real money. Honors idempotency keys the
  * way Mercury does (same key -> same result, no second movement).
  */
 export class FakeMercuryClient implements MercuryClient {

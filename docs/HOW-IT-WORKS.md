@@ -27,13 +27,12 @@ sequenceDiagram
 src/
   client/MercuryClient.ts      the seam (interface + domain types)
   client/CliMercuryClient.ts   Mercury CLI adapter (execFile, env-only token, dry run)
-  client/FakeMercuryClient.ts  in-memory Mercury for demo/tests
+  client/FakeMercuryClient.ts  in-memory Mercury for trying it and tests
   proposals/                   proposal + canonical digest, state machine, HMAC approvals
   approvers/                   MCP elicitation approver, loopback page approver
   security/                    Secret, credentials (env/keychain), redaction
   service.ts                   propose / execute core (MCP-agnostic)
   server.ts                    MCP tools (thin)
-demo/demo.ts                   narrated demo
 test/                          80 tests + stub CLI
 docs/                          SECURITY, UPGRADE, zine
 ```

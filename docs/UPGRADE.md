@@ -13,7 +13,7 @@ This repo is split so that almost all of it carries over unchanged:
  Approver                 │   elicitation | loopback   →  Command UI component
  MercuryClient  ◀─────────┘   THE SEAM
    ├─ CliMercuryClient       today: shells out to `mercury`
-   ├─ FakeMercuryClient      demo/tests
+   ├─ FakeMercuryClient      try-it/tests
    └─ ApiMercuryClient       core MCP: adapter over the API client it already uses
 ```
 
