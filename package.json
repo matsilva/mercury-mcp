@@ -1,0 +1,34 @@
+{
+  "name": "mercury-mcp-approvals",
+  "version": "0.1.0",
+  "description": "Approval-gated writes for an AI financial assistant: propose, preview, bind, execute. Wraps the Mercury CLI behind a swappable client.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mercury-mcp-approvals": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "tsx src/index.ts",
+    "demo": "tsx demo/demo.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "check": "biome check . && tsc --noEmit && vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

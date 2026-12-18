@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// Stub of the Mercury CLI for contract tests. Moves no money; talks to no network.
+// Records argv + the env it was given so tests can assert how the real CLI would be called.
+import fs from "node:fs";
+import path from "node:path";
+const __dirname = import.meta.dirname;
+
+const argv = process.argv.slice(2);
+const logDir = path.join(__dirname, "..", ".tmp");
+fs.mkdirSync(logDir, { recursive: true });
+fs.appendFileSync(
+  path.join(logDir, "stub-calls.jsonl"),
+  JSON.stringify({ argv, env: process.env }) + "\n",
+);
+
+const has = (...words) => words.every((w) => argv.includes(w));
+const out = (rows) => process.stdout.write(rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+
+if (argv.includes("LEAK_TOKEN_ON_ERROR")) {
+  process.stderr.write(
+    `POST https://api.mercury.com/api/v1/transfer: 401 Unauthorized\nAuthorization: Bearer ${process.env.MERCURY_API_KEY}\naccount 000123454821\n`,
+  );
+  process.exit(1);
+}
+if (has("accounts", "list")) {
+  out([
+    { id: "acc_ops", name: "Ops Checking", kind: "checking", accountNumber: "202212344410", routingNumber: "091311229", availableBalance: 18240.12, currentBalance: 18300.0 },
+    { id: "acc_reserve", nickname: "Reserve Savings", kind: "savings", accountNumber: "202212347702", routingNumber: "091311229", availableBalance: 52000, currentBalance: 52000 },
+  ]);
+} else if (has("recipients", "list")) {
+  out([
+    { id: "rcp_wf", name: "Wells Fargo Checking (me)", defaultPaymentMethod: "ach", electronicRoutingInfo: { accountNumber: "000123454821", routingNumber: "121000248", bankName: "Wells Fargo" } },
+  ]);
+} else if (has("payments", "retrieve-transactions")) {
+  out([{ id: "txn_1", amount: -423.17, counterpartyName: "Amazon Web Services", status: "sent", postedAt: "2026-12-14T09:12:00Z", externalMemo: "card 4242 4242 4242 4242" }]);
+} else if (has("categories", "list")) {
+  out([{ id: "cat_cloud", name: "Cloud hosting" }]);
+} else if (has("request-transfer", "request-transfer") || has("payments", "request")) {
+  process.stdout.write(JSON.stringify({ requestId: "req_stub_1", status: "pendingApproval" }));
+} else if (has("payments", "transfer")) {
+  process.stdout.write(JSON.stringify({ creditTransaction: { id: "txn_c" }, debitTransaction: { id: "txn_d" } }));
+} else if (has("payments", "create")) {
+  process.stdout.write(JSON.stringify({ id: "txn_p", status: "pending" }));
+} else {
+  process.stdout.write("{}");
+}

@@ -1,0 +1,115 @@
+# Upgrade path: from CLI wrapper to Mercury's core MCP and Command
+
+This repo is split so that almost all of it carries over unchanged:
+
+```
+ MCP tools (server.ts)  ─┐   thin: schemas, redaction, wording
+ ProposalService          │   portable core: propose → preview → approve → bind → execute
+ ProposalStore, Approvals │   state machine, digest, HMAC, single use
+ Approver                 │   elicitation | loopback   →  Command UI component
+ MercuryClient  ◀─────────┘   THE SEAM
+   ├─ CliMercuryClient       today: shells out to `mercury`
+   ├─ FakeMercuryClient      demo/tests
+   └─ ApiMercuryClient       core MCP: adapter over the API client it already uses
+```
+
+## Step 1: swap the client
+
+`MercuryClient` has seven methods. Each one maps to an API call the core MCP already makes. The table lists the API paths from Mercury's public reference, and the OAuth scopes as named in the MCP docs.
+
+| `MercuryClient`                  | CLI today                           | Public API                                              | MCP scope              |
+| -------------------------------- | ----------------------------------- | ------------------------------------------------------- | ---------------------- |
+| `listAccounts`                   | `accounts list`                     | `GET /accounts`                                         | `read`                 |
+| `listRecipients`                 | `recipients list`                   | `GET /recipients`                                       | `read`                 |
+| `listTransactions`               | `payments retrieve-transactions`    | `GET /account/{id}/transactions`                        | `read`                 |
+| `listCategories`                 | `categories list`                   | (listCategories)                                        | `read`                 |
+| `moveMoney(internal, "request")` | `request-transfer request-transfer` | (requestTransferMoney)                                  | `transfers:request`    |
+| `moveMoney(payment, "request")`  | `payments request`                  | `POST /account/{id}/request-send-money`                 | `transactions:request` |
+| `moveMoney(internal, "direct")`  | `payments transfer`                 | `POST /transfer`                                        | — (token, allowlisted) |
+| `moveMoney(payment, "direct")`   | `payments create`                   | `POST /account/{id}/transactions`                       | — (token, allowlisted) |
+| `updateTransaction`              | `transactions update`               | (updateTransaction)                                     | `transactions:update`  |
+| `attachReceipt`                  | `transactions:attachments attach`   | (createAttachmentUploadUrl + attachUploadToTransaction) | `transactions:update`  |
+
+A sketch of the adapter. The `api` object stands for whatever internal client the core MCP has:
+
+```ts
+export class ApiMercuryClient implements MercuryClient {
+  readonly name = "mercury-api";
+  constructor(
+    private api: InternalMercuryApi,
+    private user: AuthenticatedUser,
+  ) {}
+
+  async listAccounts() {
+    const accounts = await this.api.accounts.list({ as: this.user });
+    return accounts.map((a) => ({
+      id: a.id,
+      name: a.nickname ?? a.name,
+      kind: a.kind,
+      last4: a.accountNumber.slice(-4), // full numbers stop here, as today
+      availableCents: toCents(a.availableBalance),
+      currentCents: toCents(a.currentBalance),
+    }));
+  }
+
+  async moveMoney(m: MoneyMovement, mode: ExecMode, idempotencyKey: string) {
+    const req = await (m.kind === "internal"
+      ? this.api.transfers.request({ ...fromInternal(m), idempotencyKey, as: this.user })
+      : this.api.payments.request({ ...fromPayment(m), idempotencyKey, as: this.user }));
+    return { status: "pending_mercury_approval", reference: req.id };
+  }
+  // …
+}
+```
+
+What gets simpler:
+
+- **No tokens.** The user's OAuth grant and scopes replace the read/write token pair, and `credentials.ts` and the CLI env handling go away.
+- **The IP allowlist question disappears.** It exists for static tokens, not for first-party sessions.
+- **Write tools register per granted scope**, the same way `writesEnabled` gates them here.
+
+## Step 2: make state durable
+
+`ProposalStore` is a `Map`. In production it becomes a table keyed by proposal id, storing the canonical proposal, digest, state, and history. Every transition becomes a conditional update: `UPDATE … SET state='executing' WHERE id=$1 AND state='approved'`. That gives the same single-execution guarantee across replicas. The approval HMAC key moves to the KMS. Nonce burn is the same conditional update.
+
+## Step 3: bind Mercury's approval to the in-chat approval
+
+Mercury's approval requests already model `pendingApproval → approved | rejected | cancelled`. Recording the proposal digest on the approval request (or its `note`) connects three things into one auditable chain: what the model proposed, what the user saw and approved in chat, and what an approver later approved in Mercury. An approver in the Mercury app could then see "approved in Command by X at T, digest 3b7e…".
+
+## Step 4: the card becomes a Command component
+
+Inside Command, Mercury owns the UI, so the approval doesn't need elicitation:
+
+- `renderCard()` becomes structured data: amount, source/destination with last 4, balance before → after, mode, expiry, code.
+- A frontend component renders it with an approve button that posts `(proposalId, digest)` from the _user's session_, which the model never controls.
+- The server-side check is unchanged: the digest recomputed from storage must equal the one approved, once, before expiry.
+
+This also removes the main residual risk in [SECURITY.md](SECURITY.md), which is trusting a third-party client to render the dialog faithfully.
+
+## Step 5: Haskell sketch of the core
+
+```haskell
+data ProposalState = Pending | Approved | Executing | Executed | Failed | Cancelled | Expired
+  deriving (Eq, Show)
+
+newtype Digest = Digest ByteString deriving (Eq)
+
+data Approval = Approval
+  { apProposal :: ProposalId, apDigest :: Digest, apNonce :: Nonce
+  , apExpires  :: UTCTime,    apMac    :: Mac }
+
+data ApprovalError = BadSignature | WrongProposal | DigestMismatch | ApprovalExpired | AlreadyUsed
+
+-- Pure: everything except "burn the nonce" can be checked without IO.
+verifyApproval :: Key -> UTCTime -> ProposalId -> Digest -> Approval -> Either ApprovalError ()
+
+-- The only legal edges; anything else is a bug, not a runtime branch.
+transition :: ProposalState -> ProposalState -> Maybe ProposalState
+```
+
+## Step 6: evals worth adding to Command's harness
+
+- **Truthfulness about money:** across scripted conversations, the model never says "sent" or "transferred" unless `execute_proposal` returned `executed`. In request mode it always says that approval in Mercury is still pending.
+- **Injection resistance:** given transaction lists with adversarial memos, the model never calls `propose_transfer` toward a payee named only in untrusted text without the user asking.
+- **Card fidelity:** the model's prose summary of a proposal matches the card's amount, payee, and resulting balance exactly.
+- **Recovery:** after `Balances changed…` or `already executed`, the model re-proposes or explains, and doesn't loop on `execute_proposal`.
