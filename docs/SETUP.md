@@ -4,13 +4,13 @@ Add the server to an MCP client such as Claude Code:
 
 ```bash
 # Fake Mercury: safe to play with
-claude mcp add mercury-approvals -e MERCURY_MCP_CLIENT=fake -- npx tsx /abs/path/to/src/index.ts
+claude mcp add mercury-approvals -e MERCURY_MCP_CLIENT=fake -- pnpm --silent --dir /path/to/mercury-mcp start
 
 # Real Mercury, dry run: reads are real; writes log the exact CLI command and send nothing
-claude mcp add mercury-approvals -e MERCURY_MCP_DRY_RUN=1 -- npx tsx /abs/path/to/src/index.ts
+claude mcp add mercury-approvals -e MERCURY_MCP_DRY_RUN=1 -- pnpm --silent --dir /path/to/mercury-mcp start
 
 # Real Mercury, request mode (default): writes become Mercury approval requests
-claude mcp add mercury-approvals -- npx tsx /abs/path/to/src/index.ts
+claude mcp add mercury-approvals -- pnpm --silent --dir /path/to/mercury-mcp start
 ```
 
 Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury-cli) on `PATH` and tokens in your keychain or environment. See [Creating and storing tokens](SECURITY.md#creating-and-storing-tokens).
@@ -40,4 +40,4 @@ Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury
 
 ---
 
-🍟 **One more?** [What I haven't proven yet](LIMITS.md): the honest bits.
+🍟 **One more?** [Why this is a proof of concept](LIMITS.md): what stops it from running for real today.

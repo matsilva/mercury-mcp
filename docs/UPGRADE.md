@@ -120,4 +120,4 @@ transition :: ProposalState -> ProposalState -> Maybe ProposalState
 
 ---
 
-🍟 **One more?** [Set it up](SETUP.md): hook it to Claude, or your own grokbot.
+🍟 **One more?** [Use it with real Mercury](SETUP.md): API keys, dry runs, and settings.

@@ -26,4 +26,4 @@ And the boring-but-vital parts: API tokens come only from your keychain or envir
 
 ---
 
-🍟 **One more?** [Try it in a minute](TRY-IT.md): no Mercury account, no real money.
+🍟 **One more?** [Try it with your agent](TRY-IT.md): two minutes, pretend Mercury, no real money.

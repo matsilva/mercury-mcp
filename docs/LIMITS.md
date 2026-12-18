@@ -1,9 +1,15 @@
-# Honest limits
+# Why this is a proof of concept
 
-- **It hasn't run against a live Mercury account.** The CLI commands come from reading its source.
-- **Two CLI details are unverified:** whether money commands accept `--yes` (configurable with `MERCURY_MCP_CLI_CONFIRM_FLAG`), and the exact shape of list output (the parser accepts several).
-- **Suggestions live in memory.** A restart forgets them. That fails safe: nothing runs without a new approval.
-- **Approval boxes depend on the MCP client.** Clients without them get a one-time page in your browser instead.
+It works end to end against a pretend Mercury. But today's technical constraints keep it from being something you'd point at real money:
+
+1. **Mercury's money-moving keys are tied to IP addresses.** Direct mode still needs a fixed, allowlisted machine. The default mode avoids this by only creating approval requests.
+2. **It talks to Mercury through the CLI, untested live.** The commands come from reading the CLI's source. Two details are guesses: whether money commands accept `--yes`, and the exact list output format.
+3. **Approval boxes depend on your agent.** Not every agent can show the in-chat box. The fallback page opens on the machine running the server, so you have to be at that machine.
+4. **Mercury's approval doesn't know about your code.** Your yes in chat and Mercury's approval in the app are linked only by a request ID. Mercury can't check that the request matches the card you approved.
+5. **Suggestions live in memory, in one process.** A restart forgets them. That fails safe, but it can't run as several copies.
+6. **The card is plain text.** Your agent relays it, so a confused agent could describe it wrong in chat. The approval box shows the real card, but only if your agent supports it.
+
+Most of these go away if this lives inside Mercury: [For the Mercury team](UPGRADE.md) shows how.
 
 ---
 

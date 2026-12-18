@@ -9,12 +9,12 @@
 ## Snack on these
 
 - **[What it feels like](docs/FEELS-LIKE.md)**: one chat, one card, one yes
-- **[Try it in a minute](docs/TRY-IT.md)**: no Mercury account, no real money
+- **[Try it with your agent](docs/TRY-IT.md)**: two minutes, pretend Mercury, no real money
 - **[How it works](docs/HOW-IT-WORKS.md)**: follow one transfer from suggestion to Mercury
 - **[Why the bot can never approve](docs/SECURITY.md)**: and where your API keys hide
 - **[80 tests that try to break it](docs/TESTS.md)**: stolen tokens, replayed approvals, sneaky memos
 - **[For the Mercury team](docs/UPGRADE.md)**: how this plugs into your MCP
-- **[Set it up](docs/SETUP.md)**: hook it to Claude, or your own grokbot
-- **[What I haven't proven yet](docs/LIMITS.md)**: the honest bits
+- **[Use it with real Mercury](docs/SETUP.md)**: API keys, dry runs, and settings
+- **[Why this is a proof of concept](docs/LIMITS.md)**: what stops it from running for real today
 
 <sub>An unofficial proof of concept by a Mercury customer ([Mat Silva](https://x.com/matsilva)). Not affiliated with or endorsed by Mercury. MIT licensed.</sub>
