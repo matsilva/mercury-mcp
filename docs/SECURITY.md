@@ -61,3 +61,7 @@ Omit the write token entirely and you get a read-only server: the write tools ar
 - **An agent with shell access on the same machine** could, in principle, read this process's memory or the keychain. That threat model is about the host, not the MCP layer.
 - **The in-memory store** means a crash forgets proposals, which fails closed. The approval key is per process, so a restart invalidates all approvals.
 - **Elicitation fidelity depends on the client.** The server can't prove the dialog was rendered faithfully. Inside Command, Mercury controls the UI, which closes this gap.
+
+---
+
+🍟 **One more?** [80 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.

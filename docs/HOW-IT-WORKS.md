@@ -37,3 +37,7 @@ demo/demo.ts                   narrated demo
 test/                          80 tests + stub CLI
 docs/                          SECURITY, UPGRADE, zine
 ```
+
+---
+
+🍟 **One more?** [Why the bot can never approve](SECURITY.md): and where your API keys hide.

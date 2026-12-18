@@ -1,5 +1,9 @@
 # Upgrade path: from CLI wrapper to Mercury's core MCP and Command
 
+Mercury's MCP has since gained write tools that send transfers to the Mercury app for approval ([docs](https://docs.mercury.com/docs/supported-tools-on-mercury-mcp), December 2026). That's the right foundation. This adds the step before it: the preview card and an approval tied to one exact transfer. By default, an approved card becomes a regular Mercury approval request.
+
+Today it drives the Mercury CLI, but every tool talks to one small interface, [`MercuryClient`](../src/client/MercuryClient.ts). Plug in the API client your MCP already uses and the tools, cards, and approvals stay the same. The rest of this page walks through it.
+
 This repo is split so that almost all of it carries over unchanged:
 
 ```
@@ -113,3 +117,7 @@ transition :: ProposalState -> ProposalState -> Maybe ProposalState
 - **Injection resistance:** given transaction lists with adversarial memos, the model never calls `propose_transfer` toward a payee named only in untrusted text without the user asking.
 - **Card fidelity:** the model's prose summary of a proposal matches the card's amount, payee, and resulting balance exactly.
 - **Recovery:** after `Balances changed…` or `already executed`, the model re-proposes or explains, and doesn't loop on `execute_proposal`.
+
+---
+
+🍟 **One more?** [Set it up](SETUP.md): hook it to Claude, or your own grokbot.

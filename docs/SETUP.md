@@ -37,3 +37,7 @@ Real mode needs the [Mercury CLI](https://github.com/MercuryTechnologies/mercury
 | `propose_receipt_attachment`                            | Card for attaching a PDF or image. The file is fingerprinted, and a changed file is refused.               |
 | `execute_proposal`                                      | Takes **only** `proposal_id`. Asks the human, then executes that proposal once.                            |
 | `get_proposal`, `cancel_proposal`                       | Inspect, or kill for good.                                                                                 |
+
+---
+
+🍟 **One more?** [What I haven't proven yet](LIMITS.md): the honest bits.
