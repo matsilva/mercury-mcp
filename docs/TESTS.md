@@ -1,6 +1,6 @@
 # 🍩 What the tests prove
 
-`pnpm test` runs 91 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](../test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
+`pnpm test` runs 101 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](../test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
 
 - **Binding** ([approval-binding.test.ts](../test/approval-binding.test.ts)):
   - A proposal edited after approval, or before execute, is refused.
@@ -24,6 +24,12 @@
   - Only read tools exist without a write token.
   - The top-up works end to end over the real SDK.
   - A sweep of every tool's output, with a leaky fake client and a leaky error, finds no token and no unmasked number.
+- **Approval card** ([approval-card.test.ts](../test/approval-card.test.ts)):
+  - Propose tools point at the card, the Approve tool is app-only, and chat apps that don't render cards never see it.
+  - The card's token is in `_meta` only, never in text the model reads.
+  - The model calling `execute_proposal` only gets "waiting for the user".
+  - Approve runs that proposal once. A wrong token, or one card's token on another card, does nothing.
+  - With an authenticator, the card needs the code too, and a mistyped code can be retried.
 - **Approving in chat** ([chat-approval.test.ts](../test/chat-approval.test.ts)):
   - The authenticator code matches the RFC 6238 test vectors.
   - Without a reply, or with a reply the model could write itself ("yes", the card code alone, a made-up 6-digit code), nothing runs.

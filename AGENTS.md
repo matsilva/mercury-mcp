@@ -34,8 +34,8 @@ Then play it straight:
 
 - Show the card from `propose_transfer` as it is. Don't reword the amounts.
 - Call `execute_proposal` only after your user says yes.
-- Your user approves, never you. The card says how: an approval box, or a reply in chat with the card's code and a 6-digit code from their authenticator app. For a chat reply, pass it to `execute_proposal` as `approval`, word for word.
-- If your chat can't show approval boxes, your user can set up chat approval with `pnpm approval:setup`, in their own terminal. Never run it yourself: it shows a secret.
+- Your user approves, never you. If your chat app renders MCP Apps, they press Approve on the card it shows; don't call `execute_proposal` for them. Otherwise the result says how: an approval box, or a reply in chat with the card's code and a 6-digit code from their authenticator app. For a chat reply, pass it to `execute_proposal` as `approval`, word for word.
+- If your chat can't show cards or approval boxes, your user can set up chat approval with `pnpm approval:setup`, in their own terminal. Never run it yourself: it shows a secret.
 - Never say money moved unless `execute_proposal` says so.
 
 Good follow-ups to suggest:

@@ -1,16 +1,29 @@
+import {
+  getUiCapability,
+  RESOURCE_MIME_TYPE,
+  registerAppResource,
+  registerAppTool,
+} from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { Approver } from "./approvers/Approver.js";
+import { CardApprover } from "./approvers/CardApprover.js";
 import { ElicitationApprover } from "./approvers/ElicitationApprover.js";
-import { renderRecord } from "./card.js";
+import { cardData, renderRecord } from "./card.js";
 import type { MercuryClient } from "./client/MercuryClient.js";
 import { formatUsd, parseDollars } from "./money.js";
 import type { Policy } from "./policy.js";
 import type { Redactor } from "./security/redact.js";
 import { ProposalService, Refusal } from "./service.js";
+import { cardViewHtml } from "./ui/cardView.js";
 
-export type ApprovalChannelChoice = "auto" | "chat" | "dialog" | "browser";
+/** The approval card (MCP Apps). Chat apps that support MCP Apps render propose_* results with it. */
+export const CARD_URI = "ui://mercury-approvals/approval-card.html";
+/** Result `_meta` key for the card's one-time token. Hosts give `_meta` to the card, not the model. */
+export const CARD_TOKEN_META = "mercury-mcp/cardToken";
+
+export type ApprovalChannelChoice = "auto" | "card" | "chat" | "dialog" | "browser";
 
 export interface ServerDeps {
   client: MercuryClient;
@@ -21,8 +34,10 @@ export interface ServerDeps {
   /** Approval in the chat with an authenticator code. null when no approval secret is set up. */
   chatApprover?: Approver | null;
   /**
-   * auto:   chat if an approval secret is set up, else the client's approval box, else browser.
-   * chat / dialog / browser: only that channel (fail closed if it isn't available).
+   * auto:   the approval card if the chat app supports MCP Apps; else chat if an approval secret
+   *         is set up; else the client's approval box; else browser.
+   * card / chat / dialog / browser: only that channel (fail closed if it isn't available).
+   *         The card also asks for the authenticator code when an approval secret is set up.
    */
   approval?: ApprovalChannelChoice;
   writesEnabled: boolean;
@@ -58,7 +73,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
       ? chat
       : choice === "browser"
         ? deps.fallbackApprover
-        : choice === "dialog"
+        : choice === "dialog" || choice === "card"
           ? null
           : (chat ?? deps.fallbackApprover);
   const service = new ProposalService({
@@ -69,11 +84,24 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     audit: (event, data) => log(deps.redactor.redact(`audit ${event} ${JSON.stringify(data)}`)),
   });
 
-  // Use the client's approval box (MCP elicitation) once we know it supports one, unless chat
-  // approval is set up. Some clients declare elicitation but never show it to the user.
+  // Once we know what the chat app supports, pick the channel:
+  //  - the approval card, if it renders MCP Apps (the approve button is hidden from the model);
+  //  - else the client's approval box (MCP elicitation), unless chat approval is set up: some
+  //    clients declare elicitation but never show it to the user.
+  let card: CardApprover | null = null;
+  let enableCardTool: () => void = () => {};
   server.server.oninitialized = () => {
+    const caps = server.server.getClientCapabilities();
+    const rendersCards = Boolean(getUiCapability(caps)?.mimeTypes?.includes(RESOURCE_MIME_TYPE));
+    if ((choice === "auto" || choice === "card") && rendersCards && deps.writesEnabled) {
+      card = new CardApprover(chat);
+      service.setApprover(card);
+      enableCardTool();
+      log(`approval channel: card${chat ? " + authenticator code" : ""}`);
+      return;
+    }
     const wantsDialog = choice === "dialog" || (choice === "auto" && !chat);
-    if (wantsDialog && server.server.getClientCapabilities()?.elicitation) {
+    if (wantsDialog && caps?.elicitation) {
       service.setApprover(
         new ElicitationApprover((p) =>
           server.server.elicitInput({ ...p, message: deps.redactor.redact(p.message) }),
@@ -84,12 +112,27 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
 
   /** Uniform, redacted output. Errors become tool errors with safe messages. */
   const respond =
-    <A>(fn: (args: A) => Promise<{ text: string; data?: unknown }>) =>
+    <A>(
+      fn: (args: A) => Promise<{
+        text: string;
+        data?: unknown;
+        /** For the approval card. Redacted like everything else. */
+        structured?: Record<string, unknown>;
+        /** For the approval card only. Holds random tokens, so it is not run through the redactor. */
+        meta?: Record<string, unknown>;
+      }>,
+    ) =>
     async (args: A): Promise<CallToolResult> => {
       try {
-        const { text, data } = await fn(args);
+        const { text, data, structured, meta } = await fn(args);
         const body = data === undefined ? text : `${text}\n\n${JSON.stringify(data, null, 2)}`;
-        return { content: [{ type: "text", text: deps.redactor.redact(body) }] };
+        const out: CallToolResult = {
+          content: [{ type: "text", text: deps.redactor.redact(body) }],
+        };
+        if (structured)
+          out.structuredContent = JSON.parse(deps.redactor.redact(JSON.stringify(structured)));
+        if (meta) out._meta = meta;
+        return out;
       } catch (e) {
         const msg = e instanceof Refusal || e instanceof Error ? e.message : "Unexpected error";
         if (!(e instanceof Refusal))
@@ -170,11 +213,38 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     idempotentHint: false,
     openWorldHint: true,
   } as const;
-  const proposalText = (r: ReturnType<ProposalService["store"]["add"]>) =>
+  type Rec = ReturnType<ProposalService["store"]["add"]>;
+  const proposalText = (r: Rec) =>
     `${service.card(r)}\n\nproposal_id: ${r.proposal.id}\nNothing has happened yet. Show this card to the user as it is. ${service.howToApprove(r)}`;
+  /** Text for the model, plus the data the approval card draws, plus (card only) its token. */
+  const proposalResult = (r: Rec) => ({
+    text: proposalText(r),
+    structured: {
+      ...cardData(r.proposal, service.code(r), r.digest),
+      approveOnCard: card !== null,
+      needsAuthenticator: card?.needsAuthenticator ?? false,
+      howToApprove: service.howToApprove(r),
+    },
+    meta: card ? { [CARD_TOKEN_META]: card.issue(r.proposal.id) } : undefined,
+  });
+  const cardUi = { ui: { resourceUri: CARD_URI } };
+
+  registerAppResource(
+    server,
+    "Approval card",
+    CARD_URI,
+    {
+      description: "Shows a proposal with an Approve button that only the user can press.",
+      _meta: { ui: { prefersBorder: false } },
+    },
+    async () => ({
+      contents: [{ uri: CARD_URI, mimeType: RESOURCE_MIME_TYPE, text: await cardViewHtml() }],
+    }),
+  );
 
   // ───────── propose (no side effects at Mercury) ─────────
-  server.registerTool(
+  registerAppTool(
+    server,
     "propose_transfer",
     {
       description:
@@ -189,6 +259,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
         payment_method: z.enum(["ach", "realTimePayment", "domesticWire", "check"]).optional(),
       },
       annotations: proposeAnn,
+      _meta: cardUi,
     },
     respond(
       async (a: {
@@ -211,12 +282,13 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
           note: a.note,
           paymentMethod: a.payment_method,
         });
-        return { text: proposalText(r) };
+        return proposalResult(r);
       },
     ),
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "propose_transaction_update",
     {
       description:
@@ -227,6 +299,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
         category: z.string().optional().describe("Category name or id"),
       },
       annotations: proposeAnn,
+      _meta: cardUi,
     },
     respond(async (a: { transaction_id: string; note?: string; category?: string }) => {
       const r = await service.proposeTransactionUpdate({
@@ -234,11 +307,12 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
         note: a.note,
         category: a.category,
       });
-      return { text: proposalText(r) };
+      return proposalResult(r);
     }),
   );
 
-  server.registerTool(
+  registerAppTool(
+    server,
     "propose_receipt_attachment",
     {
       description:
@@ -248,13 +322,14 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
         file_path: z.string().min(1).describe("Absolute path"),
       },
       annotations: proposeAnn,
+      _meta: cardUi,
     },
     respond(async (a: { transaction_id: string; file_path: string }) => {
       const r = await service.proposeReceipt({
         transactionId: a.transaction_id,
         filePath: a.file_path,
       });
-      return { text: proposalText(r) };
+      return proposalResult(r);
     }),
   );
 
@@ -286,6 +361,38 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
       return { text: `status: ${out.status}\n${out.message}` };
     }),
   );
+
+  // Pressed by the user on the approval card. App-only: the chat app hides it from the model, and
+  // it is listed only for chat apps that render MCP Apps (enabled in oninitialized).
+  const cardTool = registerAppTool(
+    server,
+    "approve_from_card",
+    {
+      description:
+        "Called by the approval card when the user presses Approve. Not for the model: the user approves, never you.",
+      inputSchema: {
+        proposal_id: z.string().uuid(),
+        card_token: z.string().min(1).max(100),
+        authenticator_code: z
+          .string()
+          .regex(/^\d{6}$/)
+          .optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+      _meta: { ui: { resourceUri: CARD_URI, visibility: ["app"] } },
+    },
+    respond(async (a: { proposal_id: string; card_token: string; authenticator_code?: string }) => {
+      if (!card?.tap(a.proposal_id, a.card_token, a.authenticator_code))
+        throw new Refusal("This card can't approve that proposal. Nothing was executed.");
+      const out = await service.execute(a.proposal_id);
+      return {
+        text: `status: ${out.status}\n${out.message}`,
+        structured: { status: out.status, message: out.message },
+      };
+    }),
+  );
+  cardTool.disable();
+  enableCardTool = () => cardTool.enable();
 
   server.registerTool(
     "get_proposal",

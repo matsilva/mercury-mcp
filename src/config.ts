@@ -23,7 +23,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (mode !== "request" && mode !== "direct")
     throw new Error("MERCURY_MCP_EXEC must be request or direct");
   const approval = (env.MERCURY_MCP_APPROVAL || "auto") as ApprovalChannelChoice;
-  if (!["auto", "chat", "dialog", "browser"].includes(approval))
+  if (!["auto", "card", "chat", "dialog", "browser"].includes(approval))
     throw new Error("MERCURY_MCP_APPROVAL must be auto, chat, dialog or browser");
   const methods = (env.MERCURY_MCP_PAYMENT_METHODS?.split(",").map((s) => s.trim()) ??
     DEFAULT_POLICY.allowedPaymentMethods) as PaymentMethod[];

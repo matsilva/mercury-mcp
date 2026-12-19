@@ -84,8 +84,8 @@ Mercury's approval requests already model `pendingApproval → approved | reject
 
 Inside Command, Mercury owns the UI, so the approval doesn't need elicitation:
 
-- `renderCard()` becomes structured data: amount, source/destination with last 4, balance before → after, mode, expiry, code.
-- A frontend component renders it with an approve button that posts `(proposalId, digest)` from the _user's session_, which the model never controls.
+- The card is already structured data (`cardData()`: amount, source/destination with last 4, balance before → after, mode, expiry, code), and already an MCP App with an app-only Approve tool ([`src/ui/approval-card.html`](../src/ui/approval-card.html)). Command can render that same data as a native component.
+- That component's approve button posts `(proposalId, digest)` from the _user's session_, which the model never controls. That replaces the app-only tool, which today relies on the chat app to hide it.
 - The server-side check is unchanged: the digest recomputed from storage must equal the one approved, once, before expiry.
 
 This also removes the main residual risk in [SECURITY.md](SECURITY.md), which is trusting a third-party client to render the dialog faithfully.

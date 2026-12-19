@@ -34,9 +34,9 @@ Then just ask:
 
 > Top up my Wells Fargo checking with $2,500 from Ops Checking.
 
-Your agent shows you a card with the balance after. Say yes, and an approval box asks you to type the code.
+If your chat app renders MCP Apps, a card shows up with the amount, where it goes, what's left after, and an Approve button. Press it.
 
-If your agent can't show approval boxes, approve in the chat instead. Run `pnpm approval:setup` once, in your own terminal, and scan the QR code with your authenticator app. Then reply to a card with its code and the 6-digit code from your app, like `C745-9B56 482913`. [Approving in chat](SETUP.md#approving-in-chat) has the details.
+If your chat app can't show cards, approve in the chat instead. Run `pnpm approval:setup` once, in your own terminal, and scan the QR code with your authenticator app. Then reply to a card with its code and the 6-digit code from your app, like `C745-9B56 482913`. [Approving in chat](SETUP.md#approving-in-chat) has the details.
 
 Things to try next:
 
@@ -48,7 +48,7 @@ Things to try next:
 
 Start with a dry run: reads are real, and writes only print the command they would have run. [Use it with real Mercury](SETUP.md) shows how, and how to store your API keys safely. To go all the way to a real transfer with your agent, follow [the go-live checklist](GO-LIVE.md).
 
-Want proof it holds up? `pnpm check` runs lint, types, and 91 tests.
+Want proof it holds up? `pnpm check` runs lint, types, and 101 tests.
 
 ---
 

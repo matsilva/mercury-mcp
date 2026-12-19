@@ -31,12 +31,13 @@ src/
   client/CliMercuryClient.ts   Mercury CLI adapter (execFile, env-only token, dry run)
   client/FakeMercuryClient.ts  in-memory Mercury for trying it and tests
   proposals/                   proposal + canonical digest, state machine, HMAC approvals
-  approvers/                   approval box (MCP elicitation), chat + authenticator code, browser page
+  approvers/                   approval card (MCP Apps), approval box (MCP elicitation), chat + authenticator code, browser page
+  ui/approval-card.html        the card: amount, to, from, what's left, Approve
   security/                    Secret, credentials (env/keychain), redaction, authenticator codes
   service.ts                   propose / execute core (MCP-agnostic)
   server.ts                    MCP tools (thin)
   setup-approval.ts            pnpm approval:setup: connect an authenticator app
-test/                          91 tests + stub CLI
+test/                          101 tests + stub CLI
 docs/                          SECURITY, UPGRADE, zine
 ```
 

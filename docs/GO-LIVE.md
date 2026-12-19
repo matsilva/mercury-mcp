@@ -32,7 +32,7 @@ No commands. Answer:
 1. What OS do you run on? Is it the same machine your user sits at, or a different one?
 2. How do you add an MCP server? Do you need a restart to see new tools?
 
-## Stage 1: Pretend Mercury, approved in chat
+## Stage 1: Pretend Mercury, approved on a card in the chat
 
 **Your user** connects their authenticator app (1Password, Google Authenticator, or similar). They do this themselves, in a terminal on the machine that runs the server, because it shows a secret you must never see:
 
@@ -42,16 +42,20 @@ cd /path/to/mercury-mcp && git pull && pnpm install && pnpm approval:setup
 
 It shows a QR code to scan, checks one code from the app, and stores the secret in the keychain.
 
-Then follow [AGENTS.md](../AGENTS.md) steps 1 to 3, with these two settings in the server's environment: `MERCURY_MCP_CLIENT=fake` and `MERCURY_MCP_APPROVAL=chat`. Restart the server if you need to. Have your user ask: "Top up my Wells Fargo checking with $2,500 from Ops Checking."
+Then follow [AGENTS.md](../AGENTS.md) steps 1 to 3 with `MERCURY_MCP_CLIENT=fake` in the server's environment, and nothing else about approval. Restart the server so it picks up the new version. Have your user ask: "Top up my Wells Fargo checking with $2,500 from Ops Checking."
 
-Show the card in chat as it is. Your user approves by replying with the card's code and the 6-digit code from their app, like `C745-9B56 482913`. Call `execute_proposal` with `approval` set to that reply.
+If your chat app renders MCP Apps, the result shows up as an approval card: the amount, from and to, balances after, a box for the 6-digit code, and an Approve button. Your user approves on the card. You can't: the button calls a tool your chat app hides from you. Don't call `execute_proposal` for them.
+
+If no card shows up, your chat app doesn't render MCP Apps yet. Your user can still approve by replying with the card's code and the 6-digit code, like `C745-9B56 482913`. Call `execute_proposal` with `approval` set to that reply, word for word.
 
 Answers:
 
-1. Did the card show up in your chat, with the line saying how to approve?
-2. Did the approval work? What did `execute_proposal` return?
-3. Ask to run the same card again. Was it refused?
-4. Have your user reply with just "yes" on a new card. Was it refused?
+1. What does the server's startup log say after `approval channel:`? (`card` means your chat app said it renders MCP Apps.)
+2. Did an approval card with an Approve button show up in your user's chat? If not, what showed up instead?
+3. Your user types a wrong 6-digit code and presses Approve. What did the card say?
+4. Then the right code. What did the card say, and were you told the result?
+5. Ask to run the same card again. Was it refused?
+6. Only if no card showed up: did approving by reply work, and was a reply of just "yes" refused?
 
 ## Stage 2: The Mercury CLI against a pretend Mercury API (no key needed)
 

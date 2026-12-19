@@ -12,7 +12,7 @@ export interface Approval {
   digest: string;
   nonce: string;
   expiresAt: string;
-  channel: "elicitation" | "loopback" | "chat" | "policy";
+  channel: "elicitation" | "loopback" | "chat" | "card" | "policy";
   mac: string;
 }
 

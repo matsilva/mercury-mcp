@@ -25,6 +25,30 @@ export function renderCard(p: Proposal, code: string, digest: string): string {
   return lines.join("\n");
 }
 
+/** The same card as data, for the interactive approval card (MCP Apps). Same source, same words. */
+export function cardData(p: Proposal, code: string, digest: string) {
+  return {
+    title: titleFor(p)
+      .toLowerCase()
+      .replace(/^./, (c) => c.toUpperCase()),
+    code,
+    proposalId: p.id,
+    expiresAt: p.expiresAt,
+    digest: shortDigest(digest),
+    rows: p.preview.summary.map((line) => {
+      const i = line.indexOf(":");
+      return i < 0
+        ? { label: "", value: line.trim() }
+        : { label: line.slice(0, i).trim(), value: line.slice(i + 1).trim() };
+    }),
+    balances: p.preview.balances.map((b) => ({
+      label: b.label,
+      before: formatUsd(b.beforeCents),
+      after: formatUsd(b.afterCents),
+    })),
+  };
+}
+
 export function renderRecord(r: ProposalRecord, code: string): string {
   const head = renderCard(r.proposal, code, r.digest);
   const tail = [`State: ${r.state}`];

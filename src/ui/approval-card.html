@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approve</title>
+<style>
+  :root {
+    --card: #ffffff; --ink: #1c1b3d; --soft: #6b6990; --line: #e3e0f3; --field: #f7f6fc;
+    --accent: #4b3fd8; --accent-ink: #ffffff; --ok: #1f7a55; --bad: #a3324f;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --card: #211f4a; --ink: #f2f0fa; --soft: #aaa6d6; --line: #34316a; --field: #17163a;
+    --accent: #b7adf7; --accent-ink: #17163a; --ok: #9ee2c3; --bad: #f08ba5;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 12px; background: transparent; font: 15px/1.45 var(--sans); color: var(--ink); }
+  .card { max-width: 400px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+  h1 { font: 500 34px/1.1 var(--serif); margin: 0 0 6px; font-variant-numeric: lining-nums; }
+  p { margin: 0; }
+  .soft { color: var(--soft); }
+  .lines { margin-bottom: 18px; }
+  .lines p + p { margin-top: 2px; }
+  input { width: 100%; font: 600 22px/1 var(--sans); letter-spacing: .3em; text-align: center; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--field); color: var(--ink); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  input::placeholder { letter-spacing: normal; font-weight: 400; font-size: 15px; color: var(--soft); }
+  .actions { display: flex; gap: 10px; align-items: center; }
+  button { font: 600 15px/1 var(--sans); border-radius: 12px; padding: 13px 16px; border: 0; cursor: pointer; }
+  .approve { flex: 1; background: var(--accent); color: var(--accent-ink); }
+  .cancel { background: transparent; color: var(--soft); }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .status { margin-top: 12px; font-weight: 600; }
+  .status.ok { color: var(--ok); }
+  .status.bad { color: var(--bad); }
+  .after { margin-top: 12px; font-size: 13px; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main class="card" aria-live="polite">
+  <p class="soft" id="loading">Loading…</p>
+  <div id="body" hidden>
+    <h1 id="headline">Approve</h1>
+    <div class="lines" id="lines"></div>
+    <form id="form">
+      <input id="otp" hidden inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+             placeholder="Code from your authenticator app" aria-label="6-digit code from your authenticator app">
+      <div class="actions" id="actions">
+        <button class="approve" id="approve" type="submit">Approve</button>
+        <button class="cancel" id="cancel" type="button">Cancel</button>
+      </div>
+    </form>
+    <p class="soft" id="elsewhere" hidden></p>
+    <p class="status" id="status" hidden></p>
+    <p class="soft after" id="after"></p>
+  </div>
+</main>
+<script type="module">
+/*__MCP_APPS_BUNDLE__*/
+{
+  const TOKEN_META = "mercury-mcp/cardToken";
+  const $ = (id) => document.getElementById(id);
+  const app = new App({ name: "mercury-approval-card", version: "0.1.0" });
+  let proposal = null;
+  let token = null;
+
+  const theme = (ctx) => {
+    if (ctx?.theme) document.documentElement.dataset.theme = ctx.theme;
+  };
+  const say = (kind, text) => {
+    $("status").hidden = false;
+    $("status").className = `status ${kind}`;
+    $("status").textContent = text;
+  };
+  const busy = (on) => {
+    for (const id of ["approve", "cancel", "otp"]) $(id).disabled = on;
+  };
+  const done = () => {
+    $("form").hidden = true;
+    $("after").hidden = true;
+  };
+  const line = (text, soft = true) => {
+    const p = document.createElement("p");
+    if (soft) p.className = "soft";
+    p.textContent = text;
+    $("lines").append(p);
+  };
+  // "Wells Fargo Checking (me) ••4821 (existing Mercury recipient, ach)" → "Wells Fargo Checking (me) ••4821"
+  const name = (v) => (v ?? "").replace(/ \([^()]*\)$/, "");
+
+  const render = (d, cardToken) => {
+    proposal = d;
+    token = cardToken ?? null;
+    const row = (label) => d.rows.find((r) => r.label === label)?.value;
+    const amount = row("Amount");
+    $("lines").replaceChildren();
+    if (amount) {
+      // Only what the user needs to say yes: how much, where to, where from, and what's left.
+      $("headline").textContent = `Send ${amount}`;
+      line(`to ${name(row("To"))}`, false);
+      const from = name(row("From"));
+      const left = d.balances.find((b) => b.label === from)?.after;
+      line(left ? `from ${from}, leaving ${left}` : `from ${from}`);
+      const direct = /^DIRECT/i.test(row("Execution") ?? "");
+      $("after").textContent = direct
+        ? "Money moves as soon as you approve."
+        : "You'll confirm it once more in the Mercury app.";
+    } else {
+      $("headline").textContent = d.title;
+      for (const r of d.rows) line(r.label ? `${r.label}: ${r.value}` : r.value, false);
+      $("after").textContent = "";
+    }
+    if (amount && row("Note")) line(`Note: ${row("Note")}`);
+
+    const here = Boolean(d.approveOnCard && token);
+    $("form").hidden = !here;
+    $("otp").hidden = !(here && d.needsAuthenticator);
+    $("elsewhere").hidden = here;
+    $("elsewhere").textContent = d.howToApprove ?? "";
+    $("loading").hidden = true;
+    $("body").hidden = false;
+  };
+
+  const tell = (text) =>
+    app.updateModelContext({ content: [{ type: "text", text }] }).catch(() => {});
+
+  // Server messages are written for the model. On the card, say it plainly to the user.
+  const plain = (status, message) => {
+    if (status === "pending_mercury_approval") return ["ok", "Approved. Now confirm it in the Mercury app."];
+    if (status === "executed") return ["ok", "Done."];
+    if (/locked|too many/i.test(message)) return ["bad", "Too many wrong codes. Try again in 15 minutes."];
+    if (/already used/i.test(message)) return ["bad", "That code was already used. Wait for the next one."];
+    if (status === "awaiting_approval") return ["bad", "That code didn't work. Try the one showing now."];
+    return ["bad", message || "Not approved. Nothing happened."];
+  };
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!proposal || !token) return;
+    const otp = $("otp").value.trim();
+    if (proposal.needsAuthenticator && !/^\d{6}$/.test(otp)) {
+      say("bad", "Enter the 6-digit code from your authenticator app.");
+      $("otp").focus();
+      return;
+    }
+    busy(true);
+    $("status").hidden = true;
+    try {
+      const res = await app.callServerTool({
+        name: "approve_from_card",
+        arguments: {
+          proposal_id: proposal.proposalId,
+          card_token: token,
+          ...(proposal.needsAuthenticator ? { authenticator_code: otp } : {}),
+        },
+      });
+      const status = res.isError ? "error" : (res.structuredContent?.status ?? "error");
+      const message = res.structuredContent?.message ?? res.content?.[0]?.text ?? "";
+      const [kind, text] = plain(status, message);
+      say(kind, text);
+      if (status === "awaiting_approval") {
+        busy(false);
+        $("otp").value = "";
+        $("otp").focus();
+      } else {
+        done();
+        tell(`The user pressed Approve on the card. Result: ${status}. ${message}`);
+      }
+    } catch {
+      busy(false);
+      say("bad", "Couldn't reach the server. Nothing happened. Try again.");
+    }
+  });
+
+  $("cancel").addEventListener("click", async () => {
+    if (!proposal) return;
+    busy(true);
+    try {
+      await app.callServerTool({ name: "cancel_proposal", arguments: { proposal_id: proposal.proposalId } });
+      done();
+      say("bad", "Cancelled. Nothing happened.");
+      tell("The user cancelled the card. Nothing was executed.");
+    } catch {
+      busy(false);
+      say("bad", "Couldn't cancel. Try again.");
+    }
+  });
+
+  app.ontoolresult = (r) => {
+    if (r.isError || !r.structuredContent) {
+      $("loading").textContent = r.content?.[0]?.text ?? "Nothing to approve.";
+      return;
+    }
+    render(r.structuredContent, r._meta?.[TOKEN_META]);
+  };
+  app.onhostcontextchanged = theme;
+  await app.connect();
+  theme(app.getHostContext());
+}
+</script>
+</body>
+</html>

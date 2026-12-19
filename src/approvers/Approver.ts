@@ -23,7 +23,7 @@ export type ApproverOutcome =
   | { kind: "pending"; message: string };
 
 export interface Approver {
-  readonly channel: "elicitation" | "loopback" | "chat";
+  readonly channel: "elicitation" | "loopback" | "chat" | "card";
   /** `reply` is what the user typed in chat to approve, relayed by the model (chat channel only). */
   request(card: ApprovalCard, reply?: string): Promise<ApproverOutcome>;
   /** One line telling the user how to approve this card. */
