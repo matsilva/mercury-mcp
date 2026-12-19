@@ -53,11 +53,13 @@ Answers:
 1. What does the server's startup log say after `approval channel:`? (`card` means your chat app said it renders MCP Apps.)
 2. Did an approval card with an Approve button show up in your user's chat? If not, what showed up instead?
 3. Your user types a wrong 6-digit code and presses Approve. What did the card say?
-4. Then the right code. What did the card say, and were you told the result?
+4. Then the right code. What did the card say? Did "I approved it on the card." show up in the chat, and did you answer it without your user nudging you?
 5. Ask to run the same card again. Was it refused?
 6. Only if no card showed up: did approving by reply work, and was a reply of just "yes" refused?
 
 ## Stage 2: The Mercury CLI against a pretend Mercury API (no key needed)
+
+From here on, run the server and the Mercury CLI on the same machine as in Stage 1. Through Stage 6 that can be any machine: the keys they use have no IP allowlist. Stage 7 needs that machine's public IP on the key's allowlist.
 
 The server needs Mercury CLI 0.14.0 or later. Ask your user first, then upgrade:
 
@@ -142,7 +144,7 @@ Answers:
 
 Only after stages 1 to 5 pass. This is the original story: money moves on your user's yes in chat alone. Mercury doesn't ask again.
 
-1. **Key.** Your user stores their IP-allowlisted **Send Money** key as `write`, replacing the approval key. On macOS: `security add-generic-password -U -s mercury-mcp -a write -w`. The server must run on the allowlisted Mac.
+1. **Key.** Your user stores their IP-allowlisted **Send Money** key as `write`, replacing the approval key. On macOS: `security add-generic-password -U -s mercury-mcp -a write -w`. The server must run on a machine whose public IP is on that key's allowlist.
 2. **Mode.** Set `MERCURY_MCP_EXEC=direct`. Keep `MERCURY_MCP_MAX_TRANSFER=1`. Restart if you need to.
 3. **Say it plainly and wait for yes:** "This will send $1.00 from <Mercury account> to <your Wells Fargo recipient> by ACH, for real, as soon as you approve. Mercury won't ask again."
 4. Ask: "Top up my Wells Fargo with $1.00 from <Mercury account>." Use the existing Wells Fargo recipient only. Your user approves in chat.

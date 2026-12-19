@@ -125,8 +125,14 @@
     $("body").hidden = false;
   };
 
-  const tell = (text) =>
-    app.updateModelContext({ content: [{ type: "text", text }] }).catch(() => {});
+  // Give the agent the details, then post a short chat message so it wakes up
+  // and replies. Hosts that can't post messages still get the details.
+  const tell = async (details, note) => {
+    await app.updateModelContext({ content: [{ type: "text", text: details }] }).catch(() => {});
+    if (app.getHostCapabilities()?.message) {
+      await app.sendMessage({ role: "user", content: [{ type: "text", text: note }] }).catch(() => {});
+    }
+  };
 
   // Server messages are written for the model. On the card, say it plainly to the user.
   const plain = (status, message) => {
@@ -168,7 +174,10 @@
         $("otp").focus();
       } else {
         done();
-        tell(`The user pressed Approve on the card. Result: ${status}. ${message}`);
+        tell(
+          `The user pressed Approve on the card. Result: ${status}. ${message}`,
+          kind === "ok" ? "I approved it on the card." : `The card says: ${text}`,
+        );
       }
     } catch {
       busy(false);
@@ -192,7 +201,7 @@
       }
       done();
       say("bad", "Cancelled. Nothing happened.");
-      tell("The user cancelled the card. Nothing was executed.");
+      tell("The user cancelled the card. Nothing was executed.", "I cancelled it on the card.");
     } catch {
       busy(false);
       say("bad", "Couldn't cancel. Try again.");
