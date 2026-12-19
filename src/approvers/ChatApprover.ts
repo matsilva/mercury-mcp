@@ -1,5 +1,6 @@
 import type { Secret } from "../security/secret.js";
 import { base32Decode, matchTotp, totpStep } from "../security/totp.js";
+import type { StateDir } from "../state/StateDir.js";
 import {
   type ApprovalCard,
   type Approver,
@@ -18,29 +19,38 @@ import {
  *
  *  - The card code ties the reply to this exact proposal (its digest).
  *  - The authenticator code proves a human with the phone sent it.
- *  - Each authenticator code works once, and codes shown before the server started never work,
- *    so a reply can't be replayed onto a later proposal.
+ *  - Each authenticator code works once, so a reply can't be replayed onto a later proposal.
+ *    With shared state that holds across every server process on the machine. Without it,
+ *    codes shown before this process started never work either, since it can't know they were used.
  *  - Five wrong codes lock chat approval for 15 minutes, so the model can't guess.
  */
 export const MAX_FAILURES = 5;
 export const LOCKOUT_MS = 15 * 60_000;
 
+interface ChatState {
+  /** Only codes from this step on are accepted: every earlier one was used or is stale. */
+  minStep: number;
+  failures: number;
+  lockedUntil: number;
+}
+
+const STATE_FILE = "chat-approval.json";
+
 export class ChatApprover implements Approver {
   readonly channel = "chat" as const;
   readonly #secret: Buffer;
-  #minStep: number;
-  #failures = 0;
-  #lockedUntil = 0;
+  #state: ChatState;
 
   constructor(
     secret: Secret,
     private readonly now: () => Date = () => new Date(),
+    private readonly disk: StateDir | null = null,
   ) {
     this.#secret = base32Decode(secret.reveal());
     if (this.#secret.length < 10) throw new Error("approval secret is too short");
-    // Only codes from steps at or after this are accepted. Starting one step ahead means a code
-    // the user typed before this process started never works.
-    this.#minStep = totpStep(now()) + 1;
+    // In memory only: start one step ahead, so a code typed before this process started never
+    // works. With shared state, the used-code record survives restarts, so that isn't needed.
+    this.#state = { minStep: disk ? 0 : totpStep(now()) + 1, failures: 0, lockedUntil: 0 };
   }
 
   howToApprove(code: string): string {
@@ -48,11 +58,27 @@ export class ChatApprover implements Approver {
   }
 
   async request(card: ApprovalCard, reply?: string): Promise<ApproverOutcome> {
+    const disk = this.disk;
+    if (!disk) return this.#check(card, reply);
+    // Read, check and record under one lock, so no other process can use the same code.
+    return disk.withLock("chat-approval", () => {
+      this.#state = disk.readJson<ChatState>(STATE_FILE) ?? {
+        minStep: 0,
+        failures: 0,
+        lockedUntil: 0,
+      };
+      const outcome = this.#check(card, reply);
+      disk.writeJson(STATE_FILE, this.#state);
+      return outcome;
+    });
+  }
+
+  #check(card: ApprovalCard, reply?: string): ApproverOutcome {
     const nowMs = this.now().getTime();
-    if (nowMs < this.#lockedUntil) {
+    if (nowMs < this.#state.lockedUntil) {
       return {
         kind: "pending",
-        message: `Chat approval is locked after ${MAX_FAILURES} wrong codes. Try again after ${new Date(this.#lockedUntil).toISOString()}.`,
+        message: `Chat approval is locked after ${MAX_FAILURES} wrong codes. Try again after ${new Date(this.#state.lockedUntil).toISOString()}.`,
       };
     }
     if (!reply?.trim()) {
@@ -72,21 +98,23 @@ export class ChatApprover implements Approver {
       return this.#fail("The reply has no 6-digit authenticator code. Nothing was approved.");
     const step = matchTotp(this.#secret, `${otp[1]}${otp[2]}`, this.now());
     if (step === null) return this.#fail("That authenticator code is wrong. Nothing was approved.");
-    if (step < this.#minStep) {
+    if (step < this.#state.minStep) {
       return this.#fail(
-        "That authenticator code was already used, or is from before the server started. Wait for the next code. Nothing was approved.",
+        this.disk
+          ? "That authenticator code was already used. Wait for the next code. Nothing was approved."
+          : "That authenticator code was already used, or is from before the server started. Wait for the next code. Nothing was approved.",
       );
     }
-    this.#minStep = step + 1;
-    this.#failures = 0;
+    this.#state.minStep = step + 1;
+    this.#state.failures = 0;
     return { kind: "approved" };
   }
 
   #fail(message: string): ApproverOutcome {
-    this.#failures += 1;
-    if (this.#failures >= MAX_FAILURES) {
-      this.#failures = 0;
-      this.#lockedUntil = this.now().getTime() + LOCKOUT_MS;
+    this.#state.failures += 1;
+    if (this.#state.failures >= MAX_FAILURES) {
+      this.#state.failures = 0;
+      this.#state.lockedUntil = this.now().getTime() + LOCKOUT_MS;
       return {
         kind: "pending",
         message: `${message} Too many wrong codes: chat approval is locked for 15 minutes.`,

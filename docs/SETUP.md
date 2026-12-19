@@ -21,6 +21,8 @@ If your chat app renders [MCP Apps](https://apps.extensions.modelcontextprotocol
 
 If you've set up an authenticator (next section), the card also asks for its 6-digit code. That's the one check the server does itself, so set it up if your agent has a shell on the same machine.
 
+Some chat apps start a new server process for the card's button. So proposals, card tokens and used authenticator codes live in a small folder every server process on the machine shares: `~/Library/Application Support/mercury-mcp` on macOS, `~/.local/state/mercury-mcp` elsewhere. It's owner-only and holds no API keys or tokens.
+
 ## Approving in chat
 
 If your chat app doesn't render cards or approval boxes, you approve right in the chat:
@@ -43,6 +45,7 @@ Your agent passes your reply along. It can copy the card's code, but it can't ma
 | `MERCURY_MCP_RECEIPT_DIR`       | unset                 | receipts must live under this directory                                                                     |
 | `MERCURY_MCP_APPROVAL`          | `auto`                | `card`, `chat`, `dialog` (MCP approval box), or `browser`. `auto` = card, else chat, else box, else browser |
 | `MERCURY_MCP_APPROVAL_SECRET`   | unset                 | authenticator secret for chat approval, if not in the keychain. Prefer `pnpm approval:setup`                |
+| `MERCURY_MCP_STATE_DIR`         | see below             | where approval state shared by all server processes lives. `memory` = this process only                     |
 | `MERCURY_MCP_LOOPBACK_APPROVER` | on                    | `0` = never open the browser approval page                                                                  |
 
 ## Tools

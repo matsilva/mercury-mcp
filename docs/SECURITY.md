@@ -53,6 +53,8 @@ This server never proxies or relays requests. The CLI calls Mercury directly fro
 3. Or use environment variables: `MERCURY_MCP_READ_TOKEN` and `MERCURY_MCP_WRITE_TOKEN`. Inject them from a secrets manager, for example `op run --env-file …`. Don't put them in a committed file. `.env*` is git-ignored.
 4. A bare token gets the `secret-token:` prefix added automatically.
 
+Approval state shared by all server processes (proposals, a SHA-256 of each card's token, the last used authenticator step, and the lockout) lives in an owner-only folder (`0700`, files `0600`), never with keys or tokens in it. State changes are compare-and-swap under a lock, so two processes can't both run a proposal, and an authenticator code used in one process can't be reused in another.
+
 The authenticator secret for chat approval is stored the same way, as account `approval`, by `pnpm approval:setup`. Run that yourself: it shows a QR code your agent must never see, and it refuses to run without a real terminal.
 
 Omit the write token entirely and you get a read-only server: the write tools are not even registered.
@@ -62,10 +64,10 @@ Omit the write token entirely and you get a read-only server: the write tools ar
 - **The human is the last line of defense.** A user who types the code without reading the card can approve something they didn't intend. In request mode, Mercury's own approval is a second human gate. Command could add friction proportional to risk, such as new payees, large amounts, or first-time destinations.
 - **Loopback fallback on a shared machine.** Other local users can reach `127.0.0.1`, but they would need the 256-bit URL, which goes only to the browser opener. If the browser can't open, approval fails closed. The URL is deliberately not printed to logs.
 - **An agent with shell access on the same machine** can read what this server reads: the keychain items for the tokens and the authenticator secret, if it runs as the same user. Chat approval defends against a confused or prompt-injected agent, not a deliberately malicious one with a shell. Run the server as a separate OS user to close that gap.
-- **The in-memory store** means a crash forgets proposals, which fails closed. The approval key is per process, so a restart invalidates all approvals.
+- **Approval state is files on one machine.** Anyone who can act as your user can read or edit them, the same as the keychain (see above). A proposal edited on disk fails the digest check unless the digest is rewritten too, so the defense against that is the separate-user setup. The approval key is per process: an approval is granted and used within one call.
 - **The approval card depends on the chat app.** It must hide app-only tools from the model and keep result `_meta` out of model context. The server can't check either, so when an authenticator is set up the card also needs its code, which the server checks itself.
 - **Elicitation fidelity depends on the client.** The server can't prove the dialog was rendered faithfully, and some clients declare elicitation but never show it. When chat approval is set up, `auto` prefers it. Inside Command, Mercury controls the UI, which closes this gap.
 
 ---
 
-🍩 **One more?** [101 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.
+🍩 **One more?** [107 tests that try to break it](TESTS.md): stolen tokens, replayed approvals, sneaky memos.

@@ -6,9 +6,11 @@ import { CliMercuryClient } from "./client/CliMercuryClient.js";
 import { FakeMercuryClient } from "./client/FakeMercuryClient.js";
 import type { MercuryClient } from "./client/MercuryClient.js";
 import { loadConfig } from "./config.js";
+import { ProposalStore } from "./proposals/store.js";
 import { loadApprovalSecret, loadCredentials } from "./security/credentials.js";
 import { Redactor } from "./security/redact.js";
 import { createServer } from "./server.js";
+import { StateDir } from "./state/StateDir.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -47,9 +49,15 @@ async function main(): Promise<void> {
     );
   }
 
+  // Shared by every server process on this machine: chat apps may start a new one for the card.
+  const state = config.stateDir ? new StateDir(config.stateDir) : null;
+  const store = new ProposalStore(undefined, state);
+  store.prune();
+  log(`state=${config.stateDir ?? "memory only"}`);
+
   const approvalSecret = await loadApprovalSecret();
   redactor.track(approvalSecret);
-  const chatApprover = approvalSecret ? new ChatApprover(approvalSecret) : null;
+  const chatApprover = approvalSecret ? new ChatApprover(approvalSecret, undefined, state) : null;
   log(`approval=${config.approval} chat=${chatApprover ? "ready" : "not set up"}`);
 
   const { server } = createServer({
@@ -60,6 +68,8 @@ async function main(): Promise<void> {
     chatApprover,
     approval: config.approval,
     writesEnabled,
+    store,
+    state,
     log,
   });
   await server.connect(new StdioServerTransport());

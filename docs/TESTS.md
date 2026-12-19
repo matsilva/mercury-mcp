@@ -1,6 +1,6 @@
 # 🍩 What the tests prove
 
-`pnpm test` runs 101 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](../test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
+`pnpm test` runs 107 tests with no network, no real CLI, and no money. A per-worker guard puts [`test/bin/mercury`](../test/bin/mercury), a stub that records argv and env, first on `PATH`, and the run refuses to start otherwise.
 
 - **Binding** ([approval-binding.test.ts](../test/approval-binding.test.ts)):
   - A proposal edited after approval, or before execute, is refused.
@@ -30,6 +30,11 @@
   - The model calling `execute_proposal` only gets "waiting for the user".
   - Approve runs that proposal once. A wrong token, or one card's token on another card, does nothing.
   - With an authenticator, the card needs the code too, and a mistyped code can be retried.
+- **Shared state** ([shared-state.test.ts](../test/shared-state.test.ts)), for chat apps that start a new server process for the card:
+  - A card press handled by a new process approves what the first one proposed, and the first sees it done.
+  - Cancel in one process holds in all. Four processes pressing the same card produce one write.
+  - A fresh process accepts the code showing now, a used code can't be replayed in another process, and the wrong-code lockout counts across processes.
+  - State files are owner-only and hold no token.
 - **Approving in chat** ([chat-approval.test.ts](../test/chat-approval.test.ts)):
   - The authenticator code matches the RFC 6238 test vectors.
   - Without a reply, or with a reply the model could write itself ("yes", the card code alone, a made-up 6-digit code), nothing runs.

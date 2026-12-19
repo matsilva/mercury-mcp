@@ -48,7 +48,7 @@ Things to try next:
 
 Start with a dry run: reads are real, and writes only print the command they would have run. [Use it with real Mercury](SETUP.md) shows how, and how to store your API keys safely. To go all the way to a real transfer with your agent, follow [the go-live checklist](GO-LIVE.md).
 
-Want proof it holds up? `pnpm check` runs lint, types, and 101 tests.
+Want proof it holds up? `pnpm check` runs lint, types, and 107 tests.
 
 ---
 

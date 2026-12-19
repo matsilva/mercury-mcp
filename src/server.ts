@@ -14,8 +14,10 @@ import { cardData, renderRecord } from "./card.js";
 import type { MercuryClient } from "./client/MercuryClient.js";
 import { formatUsd, parseDollars } from "./money.js";
 import type { Policy } from "./policy.js";
+import type { ProposalStore } from "./proposals/store.js";
 import type { Redactor } from "./security/redact.js";
 import { ProposalService, Refusal } from "./service.js";
+import type { StateDir } from "./state/StateDir.js";
 import { cardViewHtml } from "./ui/cardView.js";
 
 /** The approval card (MCP Apps). Chat apps that support MCP Apps render propose_* results with it. */
@@ -41,6 +43,12 @@ export interface ServerDeps {
    */
   approval?: ApprovalChannelChoice;
   writesEnabled: boolean;
+  /**
+   * Shared approval state. Some chat apps start a new server process for the card's calls, so
+   * proposals and card tokens must outlive the process that created them.
+   */
+  store?: ProposalStore;
+  state?: StateDir | null;
   log?: (line: string) => void;
   now?: () => Date;
 }
@@ -81,6 +89,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     policy: deps.policy,
     approver: initial,
     now: deps.now,
+    store: deps.store,
     audit: (event, data) => log(deps.redactor.redact(`audit ${event} ${JSON.stringify(data)}`)),
   });
 
@@ -94,7 +103,7 @@ export function createServer(deps: ServerDeps): { server: McpServer; service: Pr
     const caps = server.server.getClientCapabilities();
     const rendersCards = Boolean(getUiCapability(caps)?.mimeTypes?.includes(RESOURCE_MIME_TYPE));
     if ((choice === "auto" || choice === "card") && rendersCards && deps.writesEnabled) {
-      card = new CardApprover(chat);
+      card = new CardApprover(chat, deps.state ?? null);
       service.setApprover(card);
       enableCardTool();
       log(`approval channel: card${chat ? " + authenticator code" : ""}`);

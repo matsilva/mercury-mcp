@@ -33,11 +33,12 @@ src/
   proposals/                   proposal + canonical digest, state machine, HMAC approvals
   approvers/                   approval card (MCP Apps), approval box (MCP elicitation), chat + authenticator code, browser page
   ui/approval-card.html        the card: amount, to, from, what's left, Approve
+  state/StateDir.ts            approval state shared by every server process (files, locks)
   security/                    Secret, credentials (env/keychain), redaction, authenticator codes
   service.ts                   propose / execute core (MCP-agnostic)
   server.ts                    MCP tools (thin)
   setup-approval.ts            pnpm approval:setup: connect an authenticator app
-test/                          101 tests + stub CLI
+test/                          107 tests + stub CLI
 docs/                          SECURITY, UPGRADE, zine
 ```
 

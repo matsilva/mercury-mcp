@@ -1,4 +1,5 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import type { StateDir } from "../state/StateDir.js";
 import type { ApprovalCard, Approver, ApproverOutcome } from "./Approver.js";
 
 /**
@@ -18,12 +19,15 @@ import type { ApprovalCard, Approver, ApproverOutcome } from "./Approver.js";
  */
 export class CardApprover implements Approver {
   readonly channel = "card" as const;
-  /** proposalId → one-time card token, minted when the card is shown. */
+  /** proposalId → SHA-256 of the card's one-time token. On disk too when state is shared. */
   readonly #tokens = new Map<string, Buffer>();
   /** proposalIds the user just approved on their card, with the authenticator code if asked. */
   readonly #taps = new Map<string, { otp?: string }>();
 
-  constructor(private readonly chat: Approver | null = null) {}
+  constructor(
+    private readonly chat: Approver | null = null,
+    private readonly disk: StateDir | null = null,
+  ) {}
 
   /** Whether the card asks for the 6-digit authenticator code too. */
   get needsAuthenticator(): boolean {
@@ -33,7 +37,9 @@ export class CardApprover implements Approver {
   /** Mint the token for a newly shown card. Only goes into the result's `_meta`. */
   issue(proposalId: string): string {
     const token = randomBytes(24);
-    this.#tokens.set(proposalId, token);
+    const digest = sha256(token);
+    this.#tokens.set(proposalId, digest);
+    this.disk?.writeJson(this.#file(proposalId), digest.toString("hex"));
     return token.toString("base64url");
   }
 
@@ -43,8 +49,9 @@ export class CardApprover implements Approver {
    * so a mistyped authenticator code can be retried (the chat approver's lockout still applies).
    */
   tap(proposalId: string, token: string, otp?: string): boolean {
-    const expected = this.#tokens.get(proposalId);
-    const given = Buffer.from(token, "base64url");
+    const stored = this.disk?.readJson<string>(this.#file(proposalId));
+    const expected = stored ? Buffer.from(stored, "hex") : this.#tokens.get(proposalId);
+    const given = sha256(Buffer.from(token, "base64url"));
     if (!expected || given.length !== expected.length || !timingSafeEqual(given, expected))
       return false;
     this.#taps.set(proposalId, { otp });
@@ -72,7 +79,10 @@ export class CardApprover implements Approver {
       outcome = await this.chat.request(card, reply);
     }
     if (outcome) {
-      if (outcome.kind === "approved") this.#tokens.delete(card.proposalId);
+      if (outcome.kind === "approved") {
+        this.#tokens.delete(card.proposalId);
+        this.disk?.remove(this.#file(card.proposalId));
+      }
       return outcome;
     }
     return {
@@ -81,4 +91,13 @@ export class CardApprover implements Approver {
         "Waiting for the user to approve on the card in the chat. Nothing has happened. Never approve for them.",
     };
   }
+
+  #file(proposalId: string): string {
+    if (!/^[0-9a-f-]{36}$/i.test(proposalId)) throw new Error("Invalid proposal id");
+    return `cards/${proposalId.toLowerCase()}.json`;
+  }
+}
+
+function sha256(b: Buffer): Buffer {
+  return createHash("sha256").update(b).digest();
 }

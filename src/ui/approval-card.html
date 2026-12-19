@@ -46,14 +46,14 @@
   <div id="body" hidden>
     <h1 id="headline">Approve</h1>
     <div class="lines" id="lines"></div>
-    <form id="form">
+    <div id="form">
       <input id="otp" hidden inputmode="numeric" autocomplete="one-time-code" maxlength="6"
              placeholder="Code from your authenticator app" aria-label="6-digit code from your authenticator app">
       <div class="actions" id="actions">
-        <button class="approve" id="approve" type="submit">Approve</button>
+        <button class="approve" id="approve" type="button">Approve</button>
         <button class="cancel" id="cancel" type="button">Cancel</button>
       </div>
-    </form>
+    </div>
     <p class="soft" id="elsewhere" hidden></p>
     <p class="status" id="status" hidden></p>
     <p class="soft after" id="after"></p>
@@ -138,9 +138,9 @@
     return ["bad", message || "Not approved. Nothing happened."];
   };
 
-  $("form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!proposal || !token) return;
+  // Plain click handlers, no <form>: chat apps sandbox cards without allow-forms, which blocks submit.
+  const approve = async () => {
+    if (!proposal || !token || $("approve").disabled) return;
     const otp = $("otp").value.trim();
     if (proposal.needsAuthenticator && !/^\d{6}$/.test(otp)) {
       say("bad", "Enter the 6-digit code from your authenticator app.");
@@ -174,13 +174,22 @@
       busy(false);
       say("bad", "Couldn't reach the server. Nothing happened. Try again.");
     }
+  };
+  $("approve").addEventListener("click", approve);
+  $("otp").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") approve();
   });
 
   $("cancel").addEventListener("click", async () => {
     if (!proposal) return;
     busy(true);
     try {
-      await app.callServerTool({ name: "cancel_proposal", arguments: { proposal_id: proposal.proposalId } });
+      const res = await app.callServerTool({ name: "cancel_proposal", arguments: { proposal_id: proposal.proposalId } });
+      if (res.isError) {
+        busy(false);
+        say("bad", res.content?.[0]?.text ?? "Couldn't cancel. Try again.");
+        return;
+      }
       done();
       say("bad", "Cancelled. Nothing happened.");
       tell("The user cancelled the card. Nothing was executed.");
